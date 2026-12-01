@@ -6,6 +6,10 @@ import online.trilha.api.checklist.ChecklistService;
 import online.trilha.api.ficha.FichaCompradorDto;
 import online.trilha.api.ficha.FichaService;
 import online.trilha.api.ficha.FichaVendedorDto;
+import online.trilha.api.parcela.ParcelaDto;
+import online.trilha.api.parcela.ParcelaService;
+import online.trilha.api.repasse.RepasseService;
+import online.trilha.api.repasse.RepassesDto;
 import online.trilha.api.infra.acesso.RecorteService;
 import online.trilha.api.infra.security.UsuarioLogado;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,13 +29,17 @@ public class NegocioController {
     private final NegocioService negocios;
     private final ChecklistService checklists;
     private final FichaService fichas;
+    private final ParcelaService parcelas;
+    private final RepasseService repasses;
     private final RecorteService recortes;
 
     public NegocioController(NegocioService negocios, ChecklistService checklists, FichaService fichas,
-                             RecorteService recortes) {
+                             ParcelaService parcelas, RepasseService repasses, RecorteService recortes) {
         this.negocios = negocios;
         this.checklists = checklists;
         this.fichas = fichas;
+        this.parcelas = parcelas;
+        this.repasses = repasses;
         this.recortes = recortes;
     }
 
@@ -58,5 +66,15 @@ public class NegocioController {
     @GetMapping("/{id}/ficha-vendedor")
     public FichaVendedorDto fichaVendedor(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         return fichas.doVendedor(recortes.de(usuario), id);
+    }
+
+    @GetMapping("/{id}/parcelas")
+    public List<ParcelaDto> parcelas(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        return parcelas.doNegocio(recortes.de(usuario), id);
+    }
+
+    @GetMapping("/{id}/repasses")
+    public RepassesDto repasses(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        return repasses.doNegocio(recortes.de(usuario), id);
     }
 }

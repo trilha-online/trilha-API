@@ -4,6 +4,8 @@ import online.trilha.api.checklist.*;
 import online.trilha.api.comprador.Comprador;
 import online.trilha.api.comum.EstadoCivil;
 import online.trilha.api.ficha.*;
+import online.trilha.api.parcela.*;
+import online.trilha.api.repasse.*;
 import online.trilha.api.comprador.CompradorRepository;
 import online.trilha.api.conta.Conta;
 import online.trilha.api.conta.ContaRepository;
@@ -54,6 +56,8 @@ public class CenarioDeAcesso {
     private final ChecklistArquivoRepository arquivos;
     private final FichaQualificacaoRepository fichasComprador;
     private final FichaVendedorRepository fichasVendedor;
+    private final ParcelaRepository parcelas;
+    private final RepasseRepository repasses;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
@@ -63,7 +67,8 @@ public class CenarioDeAcesso {
                            NegocioRepository negocios, ChecklistItemRepository tarefas,
                            ChecklistArquivoRepository arquivos,
                            FichaQualificacaoRepository fichasComprador,
-                           FichaVendedorRepository fichasVendedor) {
+                           FichaVendedorRepository fichasVendedor,
+                           ParcelaRepository parcelas, RepasseRepository repasses) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -79,6 +84,8 @@ public class CenarioDeAcesso {
         this.arquivos = arquivos;
         this.fichasComprador = fichasComprador;
         this.fichasVendedor = fichasVendedor;
+        this.parcelas = parcelas;
+        this.repasses = repasses;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -274,6 +281,42 @@ public class CenarioDeAcesso {
         f.setEstadoCivil(EstadoCivil.solteiro);
         f.setChavePix(unico("pix-vendedor"));
         return fichasVendedor.saveAndFlush(f);
+    }
+
+    /**
+     * Uma parcela de R$ 6.192,60 com o rateio do exemplo de R$ 600 mil:
+     * vendedor 5.500,00 + corretores 450,00 + Trilha 242,60. Paga ou em aberto.
+     * O link do Asaas é único, para o teste reconhecer quem o recebe.
+     */
+    public Parcela parcela(Negocio negocio, int numero, boolean paga) {
+        Parcela p = new Parcela();
+        p.setNegocio(negocio);
+        p.setNumero(numero);
+        p.setVencimento(java.time.LocalDate.now().plusMonths(numero));
+        p.setValor(new BigDecimal("6192.60"));
+        p.setValorVendedor(new BigDecimal("5500.00"));
+        p.setValorCorretores(new BigDecimal("450.00"));
+        p.setValorTrilha(new BigDecimal("242.60"));
+        p.setAsaasLink(unico("https://asaas.test/fatura"));
+        if (paga) {
+            p.setStatus(ParcelaStatus.paga);
+            p.setPagoEm(OffsetDateTime.now());
+            p.setValorPago(new BigDecimal("6192.60"));
+        }
+        return parcelas.saveAndFlush(p);
+    }
+
+    /** Repasse de uma parcela. Corretor nulo = repasse do vendedor. */
+    public Repasse repasse(Parcela parcela, Parceiro corretor, String valor, RepasseStatus status) {
+        Repasse r = new Repasse();
+        r.setParcela(parcela);
+        r.setNegocio(parcela.getNegocio());
+        r.setBeneficiario(corretor == null ? RepasseBeneficiario.vendedor : RepasseBeneficiario.corretor);
+        r.setParceiro(corretor);
+        r.setValor(new BigDecimal(valor));
+        r.setStatus(status);
+        if (status == RepasseStatus.concluido) r.setConcluidoEm(OffsetDateTime.now());
+        return repasses.saveAndFlush(r);
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */
