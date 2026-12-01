@@ -1,6 +1,7 @@
 package online.trilha.api.opcaopagamento;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -34,4 +35,14 @@ public interface OpcaoPagamentoRepository extends JpaRepository<OpcaoPagamento, 
      */
     @Query("select o from OpcaoPagamento o where o.incorporadora.id = :incorporadora")
     List<OpcaoPagamento> daIncorporadora(@Param("incorporadora") UUID incorporadora);
+
+    /** Apaga o padrão da incorporadora. Roda na hora, antes das inserções que o substituem. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from OpcaoPagamento o where o.incorporadora.id = :incorporadora and o.empreendimento is null")
+    int apagarPadrao(@Param("incorporadora") UUID incorporadora);
+
+    /** Apaga as opções próprias de um empreendimento. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from OpcaoPagamento o where o.empreendimento.id = :empreendimento")
+    int apagarDoEmpreendimento(@Param("empreendimento") UUID empreendimento);
 }

@@ -37,4 +37,12 @@ public interface IncorporadoraRepository extends JpaRepository<Incorporadora, UU
                                  @Param("conta") UUID conta,
                                  @Param("incorporadoraVinculo") UUID incorporadoraVinculo,
                                  @Param("parceiro") UUID parceiro);
+
+    /**
+     * A incorporadora travada até o fim da transação. Quem troca as opções de
+     * pagamento trava antes: duas trocas ao mesmo tempo esperam uma pela outra,
+     * em vez de apagarem e inserirem misturadas.
+     */
+    @Query(nativeQuery = true, value = "select * from incorporadora where id = :id for update")
+    Optional<Incorporadora> travar(@Param("id") UUID id);
 }

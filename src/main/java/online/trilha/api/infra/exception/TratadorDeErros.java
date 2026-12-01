@@ -56,6 +56,11 @@ public class TratadorDeErros {
         return resposta(HttpStatus.METHOD_NOT_ALLOWED, "Método " + e.getMethod() + " não aceito nesta rota.", req);
     }
 
+    @ExceptionHandler(SemPermissaoException.class)
+    public ResponseEntity<ErroDto> semPermissaoParaIsto(SemPermissaoException e, HttpServletRequest req) {
+        return resposta(HttpStatus.FORBIDDEN, e.getMessage(), req);
+    }
+
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})
     public ResponseEntity<ErroDto> semPermissao(RuntimeException e, HttpServletRequest req) {
         return resposta(HttpStatus.FORBIDDEN, "Você não tem permissão para isso.", req);

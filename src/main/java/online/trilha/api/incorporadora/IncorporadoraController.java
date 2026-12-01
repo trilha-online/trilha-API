@@ -1,14 +1,14 @@
 package online.trilha.api.incorporadora;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import online.trilha.api.infra.acesso.RecorteService;
 import online.trilha.api.infra.security.UsuarioLogado;
 import online.trilha.api.opcaopagamento.OpcaoPagamentoDto;
+import online.trilha.api.opcaopagamento.OpcaoPagamentoService;
+import online.trilha.api.opcaopagamento.SalvarOpcoesDto;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
@@ -19,10 +19,13 @@ import java.util.UUID;
 public class IncorporadoraController {
 
     private final IncorporadoraService incorporadoras;
+    private final OpcaoPagamentoService opcoes;
     private final RecorteService recortes;
 
-    public IncorporadoraController(IncorporadoraService incorporadoras, RecorteService recortes) {
+    public IncorporadoraController(IncorporadoraService incorporadoras, OpcaoPagamentoService opcoes,
+                                   RecorteService recortes) {
         this.incorporadoras = incorporadoras;
+        this.opcoes = opcoes;
         this.recortes = recortes;
     }
 
@@ -40,5 +43,13 @@ public class IncorporadoraController {
     public List<OpcaoPagamentoDto> opcoesDePagamento(@AuthenticationPrincipal UsuarioLogado usuario,
                                                      @PathVariable UUID id) {
         return incorporadoras.opcoesDePagamento(recortes.de(usuario), id);
+    }
+
+    /** Troca o padrão de opções da incorporadora (e, se vier, a comissão dela). */
+    @PutMapping("/{id}/opcoes-pagamento")
+    public List<OpcaoPagamentoDto> salvarOpcoesDePagamento(@AuthenticationPrincipal UsuarioLogado usuario,
+                                                           @PathVariable UUID id,
+                                                           @RequestBody @Valid SalvarOpcoesDto dados) {
+        return opcoes.salvarPadrao(recortes.de(usuario), id, dados);
     }
 }

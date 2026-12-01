@@ -60,6 +60,15 @@ public abstract class BaseIntegracaoTest {
         return requisicao.retrieve().toEntity(String.class);
     }
 
+    /** PUT com corpo JSON e o token de login. */
+    protected ResponseEntity<String> putComToken(String caminho, String json, String token) {
+        return api.put().uri(caminho)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(json)
+                .retrieve().toEntity(String.class);
+    }
+
     /** Lê um campo de texto simples de uma resposta JSON. */
     protected static String campo(String json, String nome) {
         var achado = java.util.regex.Pattern.compile("\"" + nome + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
