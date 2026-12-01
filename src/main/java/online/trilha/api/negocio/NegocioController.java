@@ -1,0 +1,37 @@
+package online.trilha.api.negocio;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import online.trilha.api.infra.acesso.RecorteService;
+import online.trilha.api.infra.security.UsuarioLogado;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/negocios")
+@SecurityRequirement(name = "bearer-key")
+public class NegocioController {
+
+    private final NegocioService negocios;
+    private final RecorteService recortes;
+
+    public NegocioController(NegocioService negocios, RecorteService recortes) {
+        this.negocios = negocios;
+        this.recortes = recortes;
+    }
+
+    @GetMapping
+    public List<NegocioDto> listar(@AuthenticationPrincipal UsuarioLogado usuario) {
+        return negocios.listar(recortes.de(usuario));
+    }
+
+    @GetMapping("/{id}")
+    public NegocioDto buscar(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        return negocios.buscar(recortes.de(usuario), id);
+    }
+}

@@ -13,6 +13,8 @@ import online.trilha.api.imovel.ImovelStatus;
 import online.trilha.api.incorporadora.Incorporadora;
 import online.trilha.api.incorporadora.IncorporadoraRepository;
 import online.trilha.api.infra.security.TokenService;
+import online.trilha.api.negocio.Negocio;
+import online.trilha.api.negocio.NegocioRepository;
 import online.trilha.api.opcaopagamento.OpcaoPagamento;
 import online.trilha.api.opcaopagamento.OpcaoPagamentoRepository;
 import online.trilha.api.parceiro.Parceiro;
@@ -42,12 +44,14 @@ public class CenarioDeAcesso {
     private final PropostaCorretorRepository divisoes;
     private final TokenService tokens;
     private final OpcaoPagamentoRepository opcoes;
+    private final NegocioRepository negocios;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
                            ImovelRepository imoveis, CompradorRepository compradores,
                            PropostaRepository propostas, PropostaCorretorRepository divisoes,
-                           TokenService tokens, OpcaoPagamentoRepository opcoes) {
+                           TokenService tokens, OpcaoPagamentoRepository opcoes,
+                           NegocioRepository negocios) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -58,6 +62,7 @@ public class CenarioDeAcesso {
         this.divisoes = divisoes;
         this.tokens = tokens;
         this.opcoes = opcoes;
+        this.negocios = negocios;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -160,6 +165,21 @@ public class CenarioDeAcesso {
         d.setValorTotal(new BigDecimal("1000.00"));
         d.setValorMensal(new BigDecimal("41.67"));
         divisoes.saveAndFlush(d);
+    }
+
+    /** Aceita a proposta e abre o negócio dela, em fechamento. */
+    public Negocio negocio(Proposta proposta) {
+        proposta.setStatus(PropostaStatus.aceita);
+        propostas.saveAndFlush(proposta);
+
+        Negocio n = new Negocio();
+        n.setProposta(proposta);
+        n.setImovel(proposta.getImovel());
+        n.setEmpreendimento(proposta.getEmpreendimento());
+        n.setIncorporadora(proposta.getIncorporadora());
+        n.setParceiro(proposta.getParceiro());
+        n.setComprador(proposta.getComprador());
+        return negocios.saveAndFlush(n);
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */
