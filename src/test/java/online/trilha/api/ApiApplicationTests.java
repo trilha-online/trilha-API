@@ -1,10 +1,9 @@
 package online.trilha.api;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class ApiApplicationTests {
+/** A API inteira sobe no perfil de testes: entidades, Flyway, segurança e controllers. */
+class ApiApplicationTests extends BaseIntegracaoTest {
 
 	@Test
 	void contextLoads() {
