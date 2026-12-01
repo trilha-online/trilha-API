@@ -28,4 +28,21 @@ public interface ContaRepository extends JpaRepository<Conta, UUID> {
 
     @Query(value = "select exists (select 1 from conta where tipo = 'trilha_admin')", nativeQuery = true)
     boolean existeAdmin();
+
+    /**
+     * As contas que quem pergunta enxerga: o admin, todas; o vendedor, a própria
+     * e as dos corretores vinculados à incorporadora dele; os demais, a própria.
+     */
+    @Query(nativeQuery = true, value = """
+            select c.* from conta c
+             where cast(:admin as boolean)
+                or c.id = cast(:conta as uuid)
+                or exists (select 1 from parceiro p
+                            where p.conta_id = c.id
+                              and p.incorporadora_id = cast(:incorporadora as uuid))
+             order by c.nome
+            """)
+    List<Conta> visiveis(@Param("admin") boolean admin,
+                         @Param("conta") UUID conta,
+                         @Param("incorporadora") UUID incorporadora);
 }
