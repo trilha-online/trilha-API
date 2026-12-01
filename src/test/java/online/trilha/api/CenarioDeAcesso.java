@@ -1,5 +1,6 @@
 package online.trilha.api;
 
+import online.trilha.api.checklist.*;
 import online.trilha.api.comprador.Comprador;
 import online.trilha.api.comprador.CompradorRepository;
 import online.trilha.api.conta.Conta;
@@ -47,13 +48,16 @@ public class CenarioDeAcesso {
     private final TokenService tokens;
     private final OpcaoPagamentoRepository opcoes;
     private final NegocioRepository negocios;
+    private final ChecklistItemRepository tarefas;
+    private final ChecklistArquivoRepository arquivos;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
                            ImovelRepository imoveis, CompradorRepository compradores,
                            PropostaRepository propostas, PropostaCorretorRepository divisoes,
                            TokenService tokens, OpcaoPagamentoRepository opcoes,
-                           NegocioRepository negocios) {
+                           NegocioRepository negocios, ChecklistItemRepository tarefas,
+                           ChecklistArquivoRepository arquivos) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -65,6 +69,8 @@ public class CenarioDeAcesso {
         this.tokens = tokens;
         this.opcoes = opcoes;
         this.negocios = negocios;
+        this.tarefas = tarefas;
+        this.arquivos = arquivos;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -201,6 +207,36 @@ public class CenarioDeAcesso {
         negocio.setCanceladoMotivo(motivo);
         negocio.setCanceladoEm(OffsetDateTime.now());
         return negocios.saveAndFlush(negocio);
+    }
+
+    /** Uma tarefa do fechamento. Dispensada ganha um motivo (o banco exige). */
+    public ChecklistItem tarefa(Negocio negocio, String etapa, int nivel, String titulo, ChecklistAtor ator,
+                                ChecklistTipo tipo, boolean interna, ChecklistStatus status) {
+        ChecklistItem t = new ChecklistItem();
+        t.setNegocio(negocio);
+        t.setEtapa(etapa);
+        t.setEtapaOrdem(nivel);
+        t.setOrdem(1);
+        t.setTitulo(titulo);
+        t.setAtor(ator);
+        t.setTipo(tipo);
+        t.setInterna(interna);
+        t.setStatus(status);
+        if (status == ChecklistStatus.nao_se_aplica) t.setDispensaMotivo("Nao se aplica neste negocio");
+        if (status == ChecklistStatus.concluido) t.setConcluidoEm(OffsetDateTime.now());
+        return tarefas.saveAndFlush(t);
+    }
+
+    /** Um anexo numa tarefa (só o registro; o arquivo em si mora no storage). */
+    public ChecklistArquivo arquivo(ChecklistItem tarefa, String nome) {
+        ChecklistArquivo a = new ChecklistArquivo();
+        a.setChecklistItem(tarefa);
+        a.setNegocio(tarefa.getNegocio());
+        a.setCaminho(unico("fechamento/" + nome));
+        a.setNomeOriginal(nome);
+        a.setTipoMime("application/pdf");
+        a.setTamanhoBytes(1024L);
+        return arquivos.saveAndFlush(a);
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */

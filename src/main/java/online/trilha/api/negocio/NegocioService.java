@@ -41,16 +41,16 @@ public class NegocioService {
      * Fora do recorte = 404, igual a "não existe".
      */
     public NegocioDetalheDto detalhe(RecorteDeAcesso recorte, UUID id) {
-        Negocio n = buscarVisivel(recorte, id);
+        Negocio n = visivel(recorte, id);
         Proposta p = n.getProposta();
-        Papel papel = papel(recorte, n);
+        PapelNoNegocio papel = PapelNoNegocio.de(recorte, n);
         Fase fase = fase(n);
-        boolean admin = papel == Papel.admin;
-        boolean corretor = papel == Papel.corretor_principal || papel == Papel.corretor;
+        boolean admin = papel == PapelNoNegocio.admin;
+        boolean corretor = papel == PapelNoNegocio.corretor_principal || papel == PapelNoNegocio.corretor;
         boolean cancelado = n.getStatus() == NegocioStatus.cancelado;
 
         Comprador comprador = null;
-        if (admin || (papel == Papel.corretor_principal && fase == Fase.fechamento)) {
+        if (admin || (papel == PapelNoNegocio.corretor_principal && fase == Fase.fechamento)) {
             comprador = Comprador.completo(n.getComprador());
         } else if (corretor && fase == Fase.trilha) {
             comprador = Comprador.soNome(n.getComprador());
@@ -70,26 +70,18 @@ public class NegocioService {
                         : new Corretor(principal.getId(), principal.getNome(), principal.getIncorporadora() == null),
                 new Condicao(p.getPrazoMeses(), p.getValorParcela(), p.getValorImovel(), p.getValorTabela(),
                         p.isCondicaoEspecial(),
-                        admin || papel == Papel.vendedor ? p.getMotivoCondicao() : null),
+                        admin || papel == PapelNoNegocio.vendedor ? p.getMotivoCondicao() : null),
                 comprador,
                 admin || corretor ? comissao(recorte, p, admin) : null,
                 cancelado ? null : n.getToken());
     }
 
-    private Negocio buscarVisivel(RecorteDeAcesso recorte, UUID id) {
+    /** O negócio, se o recorte enxerga. Fora do recorte = 404, igual a "não existe". */
+    public Negocio visivel(RecorteDeAcesso recorte, UUID id) {
         return visiveis(recorte).stream()
                 .filter(n -> n.getId().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Negócio não encontrado."));
-    }
-
-    private static Papel papel(RecorteDeAcesso recorte, Negocio n) {
-        if (recorte.admin()) return Papel.admin;
-        if (n.getIncorporadora().getId().equals(recorte.incorporadoraPropria())) return Papel.vendedor;
-        if (n.getParceiro() != null && n.getParceiro().getId().equals(recorte.parceiroProprio())) {
-            return Papel.corretor_principal;
-        }
-        return Papel.corretor;
     }
 
     /** A trilha começa quando o fechamento termina; um negócio cancelado fica na fase em que parou. */

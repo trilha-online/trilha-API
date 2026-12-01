@@ -1,6 +1,8 @@
 package online.trilha.api.negocio;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import online.trilha.api.checklist.ChecklistDto;
+import online.trilha.api.checklist.ChecklistService;
 import online.trilha.api.infra.acesso.RecorteService;
 import online.trilha.api.infra.security.UsuarioLogado;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,10 +20,12 @@ import java.util.UUID;
 public class NegocioController {
 
     private final NegocioService negocios;
+    private final ChecklistService checklists;
     private final RecorteService recortes;
 
-    public NegocioController(NegocioService negocios, RecorteService recortes) {
+    public NegocioController(NegocioService negocios, ChecklistService checklists, RecorteService recortes) {
         this.negocios = negocios;
+        this.checklists = checklists;
         this.recortes = recortes;
     }
 
@@ -33,5 +37,10 @@ public class NegocioController {
     @GetMapping("/{id}")
     public NegocioDetalheDto detalhe(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         return negocios.detalhe(recortes.de(usuario), id);
+    }
+
+    @GetMapping("/{id}/checklist")
+    public ChecklistDto checklist(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        return checklists.doNegocio(recortes.de(usuario), id);
     }
 }

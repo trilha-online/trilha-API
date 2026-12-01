@@ -24,7 +24,7 @@ public record NegocioDetalheDto(
         String propostaCodigo,
         NegocioStatus status,
         Fase fase,
-        Papel papel,
+        PapelNoNegocio papel,
         OffsetDateTime criadoEm,
         OffsetDateTime jornadaInicio,
         Boolean doSistemaAntigo,
@@ -39,8 +39,6 @@ public record NegocioDetalheDto(
 ) {
 
     public enum Fase { fechamento, trilha }
-
-    public enum Papel { admin, vendedor, corretor_principal, corretor }
 
     public record Cancelamento(String motivo, OffsetDateTime em) { }
 

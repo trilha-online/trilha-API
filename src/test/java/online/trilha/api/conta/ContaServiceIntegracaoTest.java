@@ -2,6 +2,7 @@ package online.trilha.api.conta;
 
 import online.trilha.api.BaseIntegracaoTest;
 import online.trilha.api.infra.exception.RegraDeNegocioException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Regras que protegem o acesso administrativo. Cada teste roda numa transação
  * desfeita no fim, para a contagem de admins de um não atrapalhar o outro.
+ *
+ * Outras classes de teste deixam admins no banco (os cenários de permissão).
+ * Antes de cada teste daqui, eles são desativados dentro da transação — que é
+ * desfeita no fim — para o "último admin ativo" ser de fato o que o teste criou,
+ * não importa a ordem em que as classes rodam.
  */
 @Transactional
 class ContaServiceIntegracaoTest extends BaseIntegracaoTest {
@@ -23,6 +29,14 @@ class ContaServiceIntegracaoTest extends BaseIntegracaoTest {
 
     @Autowired
     private ContaRepository contas;
+
+    @BeforeEach
+    void semOutrosAdminsAtivos() {
+        contas.findAll().stream()
+                .filter(c -> c.getTipo() == ContaTipo.trilha_admin && c.isAtivo())
+                .forEach(c -> c.setAtivo(false));
+        contas.flush();
+    }
 
     // ---------------------------------------------------------------- conta protegida
 
