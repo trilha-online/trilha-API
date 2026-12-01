@@ -26,4 +26,8 @@ public interface RepasseRepository extends JpaRepository<Repasse, UUID> {
                                     @Param("admin") boolean admin,
                                     @Param("vendedor") boolean vendedor,
                                     @Param("parceiro") UUID parceiro);
+
+    /** Os repasses que formam um lote, na ordem da parcela. */
+    @Query("select r from Repasse r join fetch r.parcela where r.lote.id = :lote order by r.parcela.numero, r.createdAt")
+    List<Repasse> doLote(@Param("lote") UUID lote);
 }

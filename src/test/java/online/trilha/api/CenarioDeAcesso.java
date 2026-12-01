@@ -58,6 +58,7 @@ public class CenarioDeAcesso {
     private final FichaVendedorRepository fichasVendedor;
     private final ParcelaRepository parcelas;
     private final RepasseRepository repasses;
+    private final RepasseLoteRepository lotes;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
@@ -68,7 +69,8 @@ public class CenarioDeAcesso {
                            ChecklistArquivoRepository arquivos,
                            FichaQualificacaoRepository fichasComprador,
                            FichaVendedorRepository fichasVendedor,
-                           ParcelaRepository parcelas, RepasseRepository repasses) {
+                           ParcelaRepository parcelas, RepasseRepository repasses,
+                           RepasseLoteRepository lotes) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -86,6 +88,7 @@ public class CenarioDeAcesso {
         this.fichasVendedor = fichasVendedor;
         this.parcelas = parcelas;
         this.repasses = repasses;
+        this.lotes = lotes;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -317,6 +320,30 @@ public class CenarioDeAcesso {
         r.setStatus(status);
         if (status == RepasseStatus.concluido) r.setConcluidoEm(OffsetDateTime.now());
         return repasses.saveAndFlush(r);
+    }
+
+    /**
+     * Lote de repasse já concluído, juntando os repasses informados. Do vendedor
+     * (incorporadora preenchida) ou do corretor (parceiro preenchido). Chave Pix
+     * única, para o teste reconhecer quem a recebe.
+     */
+    public RepasseLote lote(Incorporadora incorporadora, Parceiro corretor, Repasse... juntos) {
+        RepasseLote l = new RepasseLote();
+        l.setDataRef(java.time.LocalDate.now());
+        l.setBeneficiario(corretor == null ? RepasseBeneficiario.vendedor : RepasseBeneficiario.corretor);
+        l.setIncorporadora(corretor == null ? incorporadora : null);
+        l.setParceiro(corretor);
+        l.setNomeBeneficiario(corretor == null ? incorporadora.getNome() : corretor.getNome());
+        l.setValor(java.util.Arrays.stream(juntos).map(Repasse::getValor).reduce(BigDecimal.ZERO, BigDecimal::add));
+        l.setStatus(LoteStatus.concluido);
+        l.setChavePix(unico("pix-lote"));
+        l.setConcluidoEm(OffsetDateTime.now());
+        RepasseLote salvo = lotes.saveAndFlush(l);
+        for (Repasse r : juntos) {
+            r.setLote(salvo);
+            repasses.saveAndFlush(r);
+        }
+        return salvo;
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */
