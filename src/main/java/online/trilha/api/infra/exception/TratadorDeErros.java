@@ -31,7 +31,7 @@ public class TratadorDeErros {
 
     @ExceptionHandler(RegraDeNegocioException.class)
     public ResponseEntity<ErroDto> regraDeNegocio(RegraDeNegocioException e, HttpServletRequest req) {
-        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), req);
+        return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(), req);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
