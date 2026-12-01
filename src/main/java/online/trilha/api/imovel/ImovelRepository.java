@@ -48,4 +48,19 @@ public interface ImovelRepository extends JpaRepository<Imovel, UUID> {
              order by identificacao
             """)
     List<Imovel> aVendaDoEmpreendimento(@Param("empreendimento") UUID empreendimento);
+
+    /**
+     * Se já existe outra unidade com esta identificação no empreendimento, sem
+     * diferenciar maiúsculas — o mesmo critério do índice único do banco.
+     * Imóvel nulo = conferência na criação.
+     */
+    @Query(nativeQuery = true, value = """
+            select exists (select 1 from imovel
+                            where empreendimento_id = :empreendimento
+                              and lower(identificacao) = lower(:identificacao)
+                              and (cast(:imovel as uuid) is null or id <> cast(:imovel as uuid)))
+            """)
+    boolean identificacaoEmUso(@Param("empreendimento") UUID empreendimento,
+                               @Param("identificacao") String identificacao,
+                               @Param("imovel") UUID imovel);
 }

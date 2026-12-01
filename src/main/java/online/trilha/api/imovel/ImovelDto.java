@@ -20,6 +20,8 @@ public record ImovelDto(
         Integer numBanheiros,
         Integer numVagas,
         String posicaoSolar,
+        String numeroMatricula,
+        String matriculaVaga,
         boolean sacada,
         boolean churrasqueira,
         String observacao
@@ -29,7 +31,8 @@ public record ImovelDto(
         this(i.getId(), i.getEmpreendimento().getId(), i.getIdentificacao(), i.getTipo(), i.getStatus(),
                 i.getTipologia(), i.getValor(), i.getValorReajustado(), i.getMetrosQuadrados(),
                 i.getAreaTotal(), i.getAreaGarden(), i.getNumQuartos(), i.getNumSuites(),
-                i.getNumBanheiros(), i.getNumVagas(), i.getPosicaoSolar(), i.isSacada(),
+                i.getNumBanheiros(), i.getNumVagas(), i.getPosicaoSolar(), i.getNumeroMatricula(),
+                i.getMatriculaVaga(), i.isSacada(),
                 i.isChurrasqueira(), i.getObservacao());
     }
 }

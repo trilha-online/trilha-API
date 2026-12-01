@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import online.trilha.api.condicao.CondicaoService;
 import online.trilha.api.condicao.CondicoesDoImovelDto;
 import online.trilha.api.imovel.ImovelDto;
+import online.trilha.api.imovel.ImovelEscritaService;
+import online.trilha.api.imovel.ImovelFormDto;
 import online.trilha.api.imovel.ImovelService;
 import online.trilha.api.infra.acesso.RecorteService;
 import online.trilha.api.infra.security.UsuarioLogado;
@@ -28,12 +30,15 @@ public class EmpreendimentoController {
     private final CondicaoService condicoes;
     private final OpcaoPagamentoService opcoes;
     private final EmpreendimentoEscritaService escrita;
+    private final ImovelEscritaService escritaImoveis;
     private final RecorteService recortes;
 
     public EmpreendimentoController(EmpreendimentoService empreendimentos, ImovelService imoveis,
                                     CondicaoService condicoes, OpcaoPagamentoService opcoes,
-                                    EmpreendimentoEscritaService escrita, RecorteService recortes) {
+                                    EmpreendimentoEscritaService escrita, ImovelEscritaService escritaImoveis,
+                                    RecorteService recortes) {
         this.escrita = escrita;
+        this.escritaImoveis = escritaImoveis;
         this.empreendimentos = empreendimentos;
         this.imoveis = imoveis;
         this.condicoes = condicoes;
@@ -94,6 +99,27 @@ public class EmpreendimentoController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         escrita.excluir(recortes.de(usuario), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---------------------------------------------------------------- unidades
+
+    @PostMapping("/{id}/imoveis")
+    public ResponseEntity<ImovelDto> criarImovel(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                                 @RequestBody @Valid ImovelFormDto dados) {
+        return ResponseEntity.status(201).body(new ImovelDto(escritaImoveis.criar(recortes.de(usuario), id, dados)));
+    }
+
+    @PutMapping("/{id}/imoveis/{imovelId}")
+    public ImovelDto editarImovel(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                  @PathVariable UUID imovelId, @RequestBody @Valid ImovelFormDto dados) {
+        return new ImovelDto(escritaImoveis.editar(recortes.de(usuario), id, imovelId, dados));
+    }
+
+    @DeleteMapping("/{id}/imoveis/{imovelId}")
+    public ResponseEntity<Void> excluirImovel(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                              @PathVariable UUID imovelId) {
+        escritaImoveis.excluir(recortes.de(usuario), id, imovelId);
         return ResponseEntity.noContent().build();
     }
 }
