@@ -56,6 +56,17 @@ public class TratadorDeErros {
         return resposta(HttpStatus.METHOD_NOT_ALLOWED, "Método " + e.getMethod() + " não aceito nesta rota.", req);
     }
 
+    /**
+     * O banco recusou por integridade (chave estrangeira, único). Os services
+     * conferem antes e dão a mensagem certa; isto cobre a corrida entre a
+     * conferência e a gravação, sem vazar o nome da constraint.
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ErroDto> conflito(RuntimeException e, HttpServletRequest req) {
+        return resposta(HttpStatus.CONFLICT,
+                "O banco recusou a gravação: há registros ligados a este, ou um dado repetido.", req);
+    }
+
     @ExceptionHandler(SemPermissaoException.class)
     public ResponseEntity<ErroDto> semPermissaoParaIsto(SemPermissaoException e, HttpServletRequest req) {
         return resposta(HttpStatus.FORBIDDEN, e.getMessage(), req);

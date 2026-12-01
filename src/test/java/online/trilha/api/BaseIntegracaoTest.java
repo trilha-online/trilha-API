@@ -69,6 +69,22 @@ public abstract class BaseIntegracaoTest {
                 .retrieve().toEntity(String.class);
     }
 
+    /** PATCH com corpo JSON e o token de login. */
+    protected ResponseEntity<String> patchComToken(String caminho, String json, String token) {
+        return api.patch().uri(caminho)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(json)
+                .retrieve().toEntity(String.class);
+    }
+
+    /** DELETE com o token de login. */
+    protected ResponseEntity<String> deleteComToken(String caminho, String token) {
+        return api.delete().uri(caminho)
+                .header("Authorization", "Bearer " + token)
+                .retrieve().toEntity(String.class);
+    }
+
     /** Lê um campo de texto simples de uma resposta JSON. */
     protected static String campo(String json, String nome) {
         var achado = java.util.regex.Pattern.compile("\"" + nome + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);

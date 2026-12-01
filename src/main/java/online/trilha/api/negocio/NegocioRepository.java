@@ -27,4 +27,8 @@ public interface NegocioRepository extends JpaRepository<Negocio, UUID> {
     List<Negocio> visiveis(@Param("admin") boolean admin,
                            @Param("incorporadoraPropria") UUID incorporadoraPropria,
                            @Param("parceiro") UUID parceiro);
+
+    long countByEmpreendimento_Id(UUID empreendimento);
+
+    long countByImovel_Id(UUID imovel);
 }

@@ -24,4 +24,8 @@ public interface PropostaRepository extends JpaRepository<Proposta, UUID> {
              order by p.created_at desc
             """)
     List<Proposta> visiveis(@Param("admin") boolean admin, @Param("parceiro") UUID parceiro);
+
+    long countByEmpreendimento_Id(UUID empreendimento);
+
+    long countByImovel_Id(UUID imovel);
 }

@@ -32,4 +32,14 @@ public interface EmpreendimentoRepository extends JpaRepository<Empreendimento, 
                                   @Param("incorporadoraPropria") UUID incorporadoraPropria,
                                   @Param("incorporadoraVinculo") UUID incorporadoraVinculo,
                                   @Param("parceiro") UUID parceiro);
+
+    /** Um empreendimento da incorporadora com este nome, sem diferenciar maiúsculas. */
+    @Query(nativeQuery = true, value = """
+            select * from empreendimento
+             where incorporadora_id = :incorporadora and lower(nome) = lower(:nome)
+             order by created_at
+             limit 1
+            """)
+    java.util.Optional<Empreendimento> doNomeNaIncorporadora(@Param("incorporadora") UUID incorporadora,
+                                                            @Param("nome") String nome);
 }

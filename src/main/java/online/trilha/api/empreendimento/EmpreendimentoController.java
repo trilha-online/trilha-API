@@ -11,6 +11,7 @@ import online.trilha.api.infra.security.UsuarioLogado;
 import online.trilha.api.opcaopagamento.OpcaoPagamentoDto;
 import online.trilha.api.opcaopagamento.OpcaoPagamentoService;
 import online.trilha.api.opcaopagamento.SalvarOpcoesDto;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,11 +27,13 @@ public class EmpreendimentoController {
     private final ImovelService imoveis;
     private final CondicaoService condicoes;
     private final OpcaoPagamentoService opcoes;
+    private final EmpreendimentoEscritaService escrita;
     private final RecorteService recortes;
 
     public EmpreendimentoController(EmpreendimentoService empreendimentos, ImovelService imoveis,
                                     CondicaoService condicoes, OpcaoPagamentoService opcoes,
-                                    RecorteService recortes) {
+                                    EmpreendimentoEscritaService escrita, RecorteService recortes) {
+        this.escrita = escrita;
         this.empreendimentos = empreendimentos;
         this.imoveis = imoveis;
         this.condicoes = condicoes;
@@ -65,5 +68,32 @@ public class EmpreendimentoController {
                                                            @PathVariable UUID id,
                                                            @RequestBody @Valid SalvarOpcoesDto dados) {
         return opcoes.salvarDoEmpreendimento(recortes.de(usuario), id, dados);
+    }
+
+    @PostMapping
+    public ResponseEntity<EmpreendimentoDto> criar(@AuthenticationPrincipal UsuarioLogado usuario,
+                                                   @RequestBody @Valid EmpreendimentoFormDto dados) {
+        var criado = escrita.criar(recortes.de(usuario), dados);
+        // 201 quando nasce; 200 quando o local do proprietário PF já existia e foi reaproveitado.
+        return ResponseEntity.status(criado.novo() ? 201 : 200).body(new EmpreendimentoDto(criado.empreendimento()));
+    }
+
+    @PutMapping("/{id}")
+    public EmpreendimentoDto editar(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                   @RequestBody @Valid EmpreendimentoFormDto dados) {
+        return new EmpreendimentoDto(escrita.editar(recortes.de(usuario), id, dados));
+    }
+
+    /** Tirar do ar ou devolver. Só o admin. */
+    @PatchMapping("/{id}/ativo")
+    public EmpreendimentoDto definirAtivo(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                         @RequestBody @Valid AtivoDto dados) {
+        return new EmpreendimentoDto(escrita.definirAtivo(recortes.de(usuario), id, dados.ativo()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        escrita.excluir(recortes.de(usuario), id);
+        return ResponseEntity.noContent().build();
     }
 }
