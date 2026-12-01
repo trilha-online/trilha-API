@@ -5,6 +5,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -34,6 +35,7 @@ public class Conta {
     @Column(nullable = false)
     private String nome;
 
+    /** E-mail de login. Único sem diferenciar maiúsculas (o banco confere). */
     private String email;
 
     private String telefone;
@@ -48,4 +50,16 @@ public class Conta {
     /** Conta que não pode ser desativada, apagada nem ter o tipo trocado. */
     @Column(nullable = false)
     private boolean protegido = false;
+
+    /**
+     * Senha em bcrypt. Nula = senha ainda não definida (convite em aberto).
+     * Fica fora do toString e nunca vai para DTO: hash de senha não sai da API.
+     */
+    @ToString.Exclude
+    @Column(name = "senha_hash")
+    private String senhaHash;
+
+    /** Última troca de senha. Tokens emitidos antes disso deixam de valer. */
+    @Column(name = "senha_alterada_em")
+    private OffsetDateTime senhaAlteradaEm;
 }
