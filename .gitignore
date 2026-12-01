@@ -40,3 +40,8 @@ application-local.properties
 
 ### Logs locais ###
 *.log
+
+# Copias do painel usadas so para gerar as tabelas de conferencia
+ferramentas/conferencia/pagamento.ts
+ferramentas/conferencia/trilha.ts
+ferramentas/conferencia/*.csv
