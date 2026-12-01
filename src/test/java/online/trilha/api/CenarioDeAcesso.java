@@ -371,6 +371,28 @@ public class CenarioDeAcesso {
         return opcoes.saveAndFlush(o);
     }
 
+    /** Opção própria de um empreendimento (substitui o padrão da incorporadora), 20% de entrada, sem ato. */
+    public OpcaoPagamento opcaoDoEmpreendimento(Empreendimento empreendimento, int ordem, int prazoMeses) {
+        OpcaoPagamento o = new OpcaoPagamento();
+        o.setIncorporadora(empreendimento.getIncorporadora());
+        o.setEmpreendimento(empreendimento);
+        o.setOrdem((short) ordem);
+        o.setPercentualEntrada(new BigDecimal("20.00"));
+        o.setPercentualAto(BigDecimal.ZERO);
+        o.setPrazoMeses((short) prazoMeses);
+        return opcoes.saveAndFlush(o);
+    }
+
+    /** Imóvel com o valor informado (nulo = sem valor cadastrado). */
+    public Imovel imovel(Empreendimento empreendimento, ImovelStatus status, BigDecimal valor) {
+        Imovel i = new Imovel();
+        i.setEmpreendimento(empreendimento);
+        i.setIdentificacao(unico("Apto"));
+        i.setStatus(status);
+        i.setValor(valor);
+        return imoveis.saveAndFlush(i);
+    }
+
     public void desativar(Incorporadora incorporadora) {
         incorporadora.setAtivo(false);
         incorporadoras.saveAndFlush(incorporadora);

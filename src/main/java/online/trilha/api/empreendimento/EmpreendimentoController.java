@@ -1,6 +1,8 @@
 package online.trilha.api.empreendimento;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import online.trilha.api.condicao.CondicaoService;
+import online.trilha.api.condicao.CondicoesDoImovelDto;
 import online.trilha.api.imovel.ImovelDto;
 import online.trilha.api.imovel.ImovelService;
 import online.trilha.api.infra.acesso.RecorteService;
@@ -21,12 +23,14 @@ public class EmpreendimentoController {
 
     private final EmpreendimentoService empreendimentos;
     private final ImovelService imoveis;
+    private final CondicaoService condicoes;
     private final RecorteService recortes;
 
     public EmpreendimentoController(EmpreendimentoService empreendimentos, ImovelService imoveis,
-                                    RecorteService recortes) {
+                                    CondicaoService condicoes, RecorteService recortes) {
         this.empreendimentos = empreendimentos;
         this.imoveis = imoveis;
+        this.condicoes = condicoes;
         this.recortes = recortes;
     }
 
@@ -43,5 +47,11 @@ public class EmpreendimentoController {
     @GetMapping("/{id}/imoveis")
     public List<ImovelDto> imoveis(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         return imoveis.listarDoEmpreendimento(recortes.de(usuario), id).stream().map(ImovelDto::new).toList();
+    }
+
+    @GetMapping("/{id}/imoveis/{imovelId}/condicoes")
+    public CondicoesDoImovelDto condicoes(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                          @PathVariable UUID imovelId) {
+        return condicoes.doImovel(recortes.de(usuario), id, imovelId);
     }
 }
