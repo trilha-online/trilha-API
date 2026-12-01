@@ -13,6 +13,8 @@ import online.trilha.api.imovel.ImovelStatus;
 import online.trilha.api.incorporadora.Incorporadora;
 import online.trilha.api.incorporadora.IncorporadoraRepository;
 import online.trilha.api.infra.security.TokenService;
+import online.trilha.api.opcaopagamento.OpcaoPagamento;
+import online.trilha.api.opcaopagamento.OpcaoPagamentoRepository;
 import online.trilha.api.parceiro.Parceiro;
 import online.trilha.api.parceiro.ParceiroRepository;
 import online.trilha.api.proposta.*;
@@ -39,12 +41,13 @@ public class CenarioDeAcesso {
     private final PropostaRepository propostas;
     private final PropostaCorretorRepository divisoes;
     private final TokenService tokens;
+    private final OpcaoPagamentoRepository opcoes;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
                            ImovelRepository imoveis, CompradorRepository compradores,
                            PropostaRepository propostas, PropostaCorretorRepository divisoes,
-                           TokenService tokens) {
+                           TokenService tokens, OpcaoPagamentoRepository opcoes) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -54,6 +57,7 @@ public class CenarioDeAcesso {
         this.propostas = propostas;
         this.divisoes = divisoes;
         this.tokens = tokens;
+        this.opcoes = opcoes;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -80,6 +84,7 @@ public class CenarioDeAcesso {
         i.setRespCpf(unico("cpf"));
         i.setRespEmail(unico("resp") + "@trilha.test");
         i.setRespTelefone("53999990000");
+        i.setChavePix(unico("pix-incorporadora"));
         return incorporadoras.saveAndFlush(i);
     }
 
@@ -91,6 +96,8 @@ public class CenarioDeAcesso {
         p.setNome(unico("Corretor"));
         p.setEmail(unico("corretor") + "@trilha.test");
         p.setTelefone("53999990000");
+        p.setDocumento(unico("doc-corretor"));
+        p.setChavePix(unico("pix-corretor"));
         return parceiros.saveAndFlush(p);
     }
 
@@ -153,6 +160,17 @@ public class CenarioDeAcesso {
         d.setValorTotal(new BigDecimal("1000.00"));
         d.setValorMensal(new BigDecimal("41.67"));
         divisoes.saveAndFlush(d);
+    }
+
+    /** Opção de pagamento padrão da incorporadora (sem empreendimento). */
+    public OpcaoPagamento opcao(Incorporadora incorporadora, int ordem) {
+        OpcaoPagamento o = new OpcaoPagamento();
+        o.setIncorporadora(incorporadora);
+        o.setOrdem((short) ordem);
+        o.setPercentualEntrada(new BigDecimal("20.00"));
+        o.setPercentualAto(BigDecimal.ZERO);
+        o.setPrazoMeses((short) 24);
+        return opcoes.saveAndFlush(o);
     }
 
     public void desativar(Incorporadora incorporadora) {
