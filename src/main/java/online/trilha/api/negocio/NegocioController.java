@@ -31,7 +31,7 @@ public class NegocioController {
     }
 
     @GetMapping("/{id}")
-    public NegocioDto buscar(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
-        return negocios.buscar(recortes.de(usuario), id);
+    public NegocioDetalheDto detalhe(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        return negocios.detalhe(recortes.de(usuario), id);
     }
 }

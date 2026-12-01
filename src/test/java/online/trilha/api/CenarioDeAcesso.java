@@ -15,6 +15,7 @@ import online.trilha.api.incorporadora.IncorporadoraRepository;
 import online.trilha.api.infra.security.TokenService;
 import online.trilha.api.negocio.Negocio;
 import online.trilha.api.negocio.NegocioRepository;
+import online.trilha.api.negocio.NegocioStatus;
 import online.trilha.api.opcaopagamento.OpcaoPagamento;
 import online.trilha.api.opcaopagamento.OpcaoPagamentoRepository;
 import online.trilha.api.parceiro.Parceiro;
@@ -23,6 +24,7 @@ import online.trilha.api.proposta.*;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -126,7 +128,7 @@ public class CenarioDeAcesso {
     /** Proposta numa unidade, com o corretor principal informado (pode ser nulo: venda direta). */
     public Proposta proposta(Imovel imovel, Parceiro principal) {
         Comprador c = new Comprador();
-        c.setNome("Comprador de teste");
+        c.setNome(unico("Comprador"));
         c.setCpf(unico("cpf"));
         c.setEmail(unico("comprador") + "@trilha.test");
         c.setTelefone("53999990000");
@@ -156,14 +158,19 @@ public class CenarioDeAcesso {
 
     /** Um corretor que divide a comissão de uma proposta sem ser o principal. */
     public void divideComissao(Proposta proposta, Parceiro corretor) {
+        comissao(proposta, corretor, false, new BigDecimal("41.67"));
+    }
+
+    /** Uma linha da divisão da comissão, com o valor mensal informado (para o teste reconhecer a linha). */
+    public void comissao(Proposta proposta, Parceiro corretor, boolean principal, BigDecimal valorMensal) {
         PropostaCorretor d = new PropostaCorretor();
         d.setId(new PropostaCorretorId(proposta.getId(), corretor.getId()));
         d.setProposta(proposta);
         d.setParceiro(corretor);
-        d.setPrincipal(false);
+        d.setPrincipal(principal);
         d.setPercentual(new BigDecimal("50.00"));
-        d.setValorTotal(new BigDecimal("1000.00"));
-        d.setValorMensal(new BigDecimal("41.67"));
+        d.setValorTotal(valorMensal.multiply(new BigDecimal("24")));
+        d.setValorMensal(valorMensal);
         divisoes.saveAndFlush(d);
     }
 
@@ -180,6 +187,20 @@ public class CenarioDeAcesso {
         n.setParceiro(proposta.getParceiro());
         n.setComprador(proposta.getComprador());
         return negocios.saveAndFlush(n);
+    }
+
+    /** O fechamento terminou: o negócio entra em trilha. */
+    public Negocio emTrilha(Negocio negocio) {
+        negocio.setStatus(NegocioStatus.em_jornada);
+        negocio.setJornadaInicio(OffsetDateTime.now());
+        return negocios.saveAndFlush(negocio);
+    }
+
+    public Negocio cancelar(Negocio negocio, String motivo) {
+        negocio.setStatus(NegocioStatus.cancelado);
+        negocio.setCanceladoMotivo(motivo);
+        negocio.setCanceladoEm(OffsetDateTime.now());
+        return negocios.saveAndFlush(negocio);
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */

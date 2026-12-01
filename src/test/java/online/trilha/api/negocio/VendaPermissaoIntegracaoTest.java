@@ -164,13 +164,13 @@ class VendaPermissaoIntegracaoTest extends BaseIntegracaoTest {
     }
 
     @Test
-    void negocioNaoExpoeOLinkNemOsDadosDoComprador() {
-        String detalhe = ok(getComToken("/api/v1/negocios/" + neg1.getId(), tokenVendedorA));
+    void listaDeNegociosNaoExpoeOLinkNemOsDadosDoComprador() {
+        String lista = ok(getComToken("/api/v1/negocios", tokenVendedorA));
 
         // Identifica o negócio pelo código da proposta (PRP-0001...), numerado pelo banco.
         assertThat(prop1.getCodigo()).startsWith("PRP-");
-        assertThat(detalhe).contains(prop1.getCodigo());
-        assertThat(detalhe).doesNotContain(neg1.getToken(), prop1.getComprador().getCpf());
+        assertThat(lista).contains(prop1.getCodigo());
+        assertThat(lista).doesNotContain(neg1.getToken(), prop1.getComprador().getCpf());
     }
 
     @Test
