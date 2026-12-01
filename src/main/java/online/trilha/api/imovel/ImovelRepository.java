@@ -36,4 +36,16 @@ public interface ImovelRepository extends JpaRepository<Imovel, UUID> {
                                           @Param("incorporadoraPropria") UUID incorporadoraPropria,
                                           @Param("incorporadoraVinculo") UUID incorporadoraVinculo,
                                           @Param("parceiro") UUID parceiro);
+
+    /**
+     * Imóveis à venda para o simulador público: disponíveis e com valor. Reservado,
+     * em negociação ou em trilha não existe para o público — além de não estar à
+     * venda, o desempenho de vendas da incorporadora não é assunto de quem simula.
+     */
+    @Query(nativeQuery = true, value = """
+            select * from imovel
+             where empreendimento_id = :empreendimento and status = 'disponivel' and valor is not null
+             order by identificacao
+            """)
+    List<Imovel> aVendaDoEmpreendimento(@Param("empreendimento") UUID empreendimento);
 }

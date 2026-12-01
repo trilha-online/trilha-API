@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/login").permitAll()
+                        // Simulador público: só leitura, forma fixa (ver SimuladorService).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/simulador/**").permitAll()
                         // Tudo que não foi liberado acima exige login. Rota nova nasce fechada.
                         .anyRequest().authenticated())
                 // Sem login: 401 seco, em vez da tela de login do Spring.

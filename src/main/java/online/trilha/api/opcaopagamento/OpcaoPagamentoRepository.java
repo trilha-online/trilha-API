@@ -27,4 +27,11 @@ public interface OpcaoPagamentoRepository extends JpaRepository<OpcaoPagamento, 
                                                  @Param("admin") boolean admin,
                                                  @Param("incorporadoraPropria") UUID incorporadoraPropria,
                                                  @Param("incorporadoraVinculo") UUID incorporadoraVinculo);
+
+    /**
+     * Todas as opções de uma incorporadora, dos dois níveis, sem recorte de quem
+     * pergunta. Só para o simulador público, que já filtrou o que pode ser visto.
+     */
+    @Query("select o from OpcaoPagamento o where o.incorporadora.id = :incorporadora")
+    List<OpcaoPagamento> daIncorporadora(@Param("incorporadora") UUID incorporadora);
 }

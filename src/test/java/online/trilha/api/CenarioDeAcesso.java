@@ -393,6 +393,11 @@ public class CenarioDeAcesso {
         return imoveis.saveAndFlush(i);
     }
 
+    /** Grava uma alteração feita no teste (ex.: tipo, percentual de comissão). */
+    public Incorporadora salvar(Incorporadora incorporadora) {
+        return incorporadoras.saveAndFlush(incorporadora);
+    }
+
     public void desativar(Incorporadora incorporadora) {
         incorporadora.setAtivo(false);
         incorporadoras.saveAndFlush(incorporadora);

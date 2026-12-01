@@ -1,0 +1,94 @@
+package online.trilha.api.simulador;
+
+import online.trilha.api.condicao.CalculadoraDeCondicao;
+import online.trilha.api.empreendimento.Empreendimento;
+import online.trilha.api.imovel.Imovel;
+import online.trilha.api.imovel.ImovelRepository;
+import online.trilha.api.infra.exception.RecursoNaoEncontradoException;
+import online.trilha.api.opcaopagamento.OpcaoPagamento;
+import online.trilha.api.opcaopagamento.OpcaoPagamentoRepository;
+import online.trilha.api.opcaopagamento.OpcoesQueValem;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * O simulador público — o lib/simulador.ts do painel. Quem chega aqui não está
+ * logado. A regra: cada método devolve uma forma FIXA, montada no código;
+ * nenhum aceita "quais campos" ou "qual filtro" como parâmetro. É isso que
+ * impede a rota pública de virar uma consulta livre ao banco.
+ *
+ * O que não é simulável responde 404, igual a "não existe": um link antigo
+ * para um imóvel vendido ou um empreendimento tirado do ar não mostra nada.
+ */
+@Service
+@Transactional(readOnly = true)
+public class SimuladorService {
+
+    private final SimuladorRepository simulador;
+    private final ImovelRepository imoveis;
+    private final OpcaoPagamentoRepository opcoes;
+
+    public SimuladorService(SimuladorRepository simulador, ImovelRepository imoveis,
+                            OpcaoPagamentoRepository opcoes) {
+        this.simulador = simulador;
+        this.imoveis = imoveis;
+        this.opcoes = opcoes;
+    }
+
+    public List<SimuladorDto.Empreendimento> empreendimentos() {
+        return simulador.simulaveis().stream()
+                .map(e -> new SimuladorDto.Empreendimento(e.getId(), e.getNome(), e.getIncorporadora().getNome()))
+                .toList();
+    }
+
+    public List<SimuladorDto.Unidade> unidades(UUID empreendimentoId) {
+        simulavel(empreendimentoId);
+        return imoveis.aVendaDoEmpreendimento(empreendimentoId).stream().map(SimuladorService::unidade).toList();
+    }
+
+    /**
+     * A simulação de uma unidade. A conta é a da calculadora conferida com o
+     * painel. A comissão entra no cálculo mesmo sem aparecer, porque é ela que
+     * diz se a condição fecha — e condição que não fecha some: o cliente não
+     * pode receber uma oferta que a incorporadora não honra.
+     */
+    public SimuladorDto.Simulacao simular(UUID empreendimentoId, UUID imovelId) {
+        Empreendimento e = simulavel(empreendimentoId);
+        Imovel imovel = imoveis.aVendaDoEmpreendimento(empreendimentoId).stream()
+                .filter(i -> i.getId().equals(imovelId))
+                .findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade não encontrada."));
+
+        var incorporadora = e.getIncorporadora();
+        OpcoesQueValem valem = OpcoesQueValem.resolver(opcoes.daIncorporadora(incorporadora.getId()), e.getId());
+
+        List<SimuladorDto.Condicao> condicoes = new ArrayList<>();
+        for (OpcaoPagamento o : valem.opcoes()) {
+            CalculadoraDeCondicao.calcular(imovel.getValor(), o.getPrazoMeses(), o.getPercentualEntrada(),
+                            o.getPercentualAto(), incorporadora.getPercentualComissao())
+                    .filter(c -> c.comissaoCabe())
+                    .ifPresent(c -> condicoes.add(new SimuladorDto.Condicao(o.getOrdem(), c.prazoMeses(),
+                            c.percentualEntrada(), c.percentualAto(), c.ato(), c.parcela(), c.primeiraParcela(),
+                            c.saldoFinanciar(), c.entrada(), c.base())));
+        }
+
+        return new SimuladorDto.Simulacao(e.getId(), e.getNome(), incorporadora.getNome(), unidade(imovel),
+                imovel.getValor(), valem.origem(), condicoes);
+    }
+
+    private Empreendimento simulavel(UUID empreendimentoId) {
+        return simulador.simulaveis().stream()
+                .filter(e -> e.getId().equals(empreendimentoId))
+                .findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Empreendimento não encontrado."));
+    }
+
+    private static SimuladorDto.Unidade unidade(Imovel i) {
+        return new SimuladorDto.Unidade(i.getId(), i.getIdentificacao(), i.getTipologia(), i.getMetrosQuadrados(),
+                i.getNumQuartos(), i.getNumSuites(), i.getNumVagas());
+    }
+}
