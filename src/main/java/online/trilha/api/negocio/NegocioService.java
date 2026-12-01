@@ -85,7 +85,7 @@ public class NegocioService {
     }
 
     /** A trilha começa quando o fechamento termina; um negócio cancelado fica na fase em que parou. */
-    private static Fase fase(Negocio n) {
+    public static Fase fase(Negocio n) {
         return switch (n.getStatus()) {
             case em_jornada, em_quitacao, quitado -> Fase.trilha;
             case em_fechamento -> Fase.fechamento;

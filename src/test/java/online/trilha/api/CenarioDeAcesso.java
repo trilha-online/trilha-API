@@ -2,6 +2,8 @@ package online.trilha.api;
 
 import online.trilha.api.checklist.*;
 import online.trilha.api.comprador.Comprador;
+import online.trilha.api.comum.EstadoCivil;
+import online.trilha.api.ficha.*;
 import online.trilha.api.comprador.CompradorRepository;
 import online.trilha.api.conta.Conta;
 import online.trilha.api.conta.ContaRepository;
@@ -50,6 +52,8 @@ public class CenarioDeAcesso {
     private final NegocioRepository negocios;
     private final ChecklistItemRepository tarefas;
     private final ChecklistArquivoRepository arquivos;
+    private final FichaQualificacaoRepository fichasComprador;
+    private final FichaVendedorRepository fichasVendedor;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
@@ -57,7 +61,9 @@ public class CenarioDeAcesso {
                            PropostaRepository propostas, PropostaCorretorRepository divisoes,
                            TokenService tokens, OpcaoPagamentoRepository opcoes,
                            NegocioRepository negocios, ChecklistItemRepository tarefas,
-                           ChecklistArquivoRepository arquivos) {
+                           ChecklistArquivoRepository arquivos,
+                           FichaQualificacaoRepository fichasComprador,
+                           FichaVendedorRepository fichasVendedor) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -71,6 +77,8 @@ public class CenarioDeAcesso {
         this.negocios = negocios;
         this.tarefas = tarefas;
         this.arquivos = arquivos;
+        this.fichasComprador = fichasComprador;
+        this.fichasVendedor = fichasVendedor;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -237,6 +245,35 @@ public class CenarioDeAcesso {
         a.setTipoMime("application/pdf");
         a.setTamanhoBytes(1024L);
         return arquivos.saveAndFlush(a);
+    }
+
+    /** Ficha do comprador solteiro, com RG único (para o teste reconhecer). */
+    public FichaQualificacao fichaComprador(Negocio negocio) {
+        FichaQualificacao f = new FichaQualificacao();
+        f.setNegocio(negocio);
+        f.setNome("Comprador da ficha");
+        f.setEmail(unico("ficha") + "@trilha.test");
+        f.setTelefone("53999990000");
+        f.setCpf(unico("cpf"));
+        f.setRg(unico("rg-comprador"));
+        f.setRgEmissor("SSP/RS");
+        f.setEndereco("Rua de teste, 1");
+        f.setProfissao("Engenheiro");
+        f.setEstadoCivil(EstadoCivil.solteiro);
+        return fichasComprador.saveAndFlush(f);
+    }
+
+    /** Ficha do vendedor solteiro, com chave Pix única (para o teste reconhecer). */
+    public FichaVendedor fichaVendedor(Negocio negocio) {
+        FichaVendedor f = new FichaVendedor();
+        f.setNegocio(negocio);
+        f.setNome("Vendedor da ficha");
+        f.setEmail(unico("vendedor") + "@trilha.test");
+        f.setTelefone("53999990000");
+        f.setCpf(unico("cpf"));
+        f.setEstadoCivil(EstadoCivil.solteiro);
+        f.setChavePix(unico("pix-vendedor"));
+        return fichasVendedor.saveAndFlush(f);
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */
