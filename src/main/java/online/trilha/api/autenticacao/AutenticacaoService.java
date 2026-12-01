@@ -34,13 +34,13 @@ public class AutenticacaoService {
     public TokenDto entrar(LoginDto dados) {
         Optional<Conta> encontrada = contas.buscarPorEmailDeLogin(dados.email().trim());
 
-        String hash = encontrada.map(Conta::getSenhaHash).orElse(null);
+        String hash = encontrada.map(c -> c.getSenhaHash()).orElse(null);
         boolean senhaConfere = senhas.matches(dados.senha(), hash != null ? hash : hashFicticio) && hash != null;
 
         // Uma resposta só para todos os motivos de recusa.
         Conta conta = encontrada
                 .filter(c -> senhaConfere)
-                .filter(Conta::isAtivo)
+                .filter(c -> c.isAtivo())
                 .orElseThrow(CredenciaisInvalidasException::new);
 
         var emitido = tokens.emitir(conta);

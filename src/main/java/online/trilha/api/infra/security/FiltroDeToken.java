@@ -44,7 +44,7 @@ public class FiltroDeToken extends OncePerRequestFilter {
                     // A conta é lida do banco a cada requisição: desativou, o acesso cai na hora,
                     // sem esperar o token vencer.
                     .flatMap(conferido -> contas.findById(conferido.contaId())
-                            .filter(Conta::isAtivo)
+                            .filter(conta -> conta.isAtivo())
                             .filter(conta -> emitidoDepoisDaUltimaTrocaDeSenha(conta, conferido.emitidoEm())))
                     .ifPresent(this::autenticar);
         }
