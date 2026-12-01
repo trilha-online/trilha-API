@@ -1,5 +1,7 @@
 package online.trilha.api;
 
+import online.trilha.api.aviso.Aviso;
+import online.trilha.api.aviso.AvisoRepository;
 import online.trilha.api.checklist.*;
 import online.trilha.api.comprador.Comprador;
 import online.trilha.api.comum.EstadoCivil;
@@ -59,6 +61,7 @@ public class CenarioDeAcesso {
     private final ParcelaRepository parcelas;
     private final RepasseRepository repasses;
     private final RepasseLoteRepository lotes;
+    private final AvisoRepository avisos;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
@@ -70,7 +73,7 @@ public class CenarioDeAcesso {
                            FichaQualificacaoRepository fichasComprador,
                            FichaVendedorRepository fichasVendedor,
                            ParcelaRepository parcelas, RepasseRepository repasses,
-                           RepasseLoteRepository lotes) {
+                           RepasseLoteRepository lotes, AvisoRepository avisos) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -89,6 +92,7 @@ public class CenarioDeAcesso {
         this.parcelas = parcelas;
         this.repasses = repasses;
         this.lotes = lotes;
+        this.avisos = avisos;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -344,6 +348,16 @@ public class CenarioDeAcesso {
             repasses.saveAndFlush(r);
         }
         return salvo;
+    }
+
+    /** Aviso no sino. Incorporadora e corretor nulos = aviso da Trilha. Título único. */
+    public Aviso aviso(Incorporadora incorporadora, Parceiro corretor) {
+        Aviso a = new Aviso();
+        a.setTipo("teste");
+        a.setTitulo(unico("Aviso"));
+        a.setIncorporadora(incorporadora);
+        a.setParceiro(corretor);
+        return avisos.saveAndFlush(a);
     }
 
     /** Opção de pagamento padrão da incorporadora (sem empreendimento). */

@@ -53,6 +53,13 @@ public abstract class BaseIntegracaoTest {
                 .retrieve().toEntity(String.class);
     }
 
+    /** POST com o token de login. Corpo nulo = requisição sem corpo. */
+    protected ResponseEntity<String> postComToken(String caminho, String json, String token) {
+        var requisicao = api.post().uri(caminho).header("Authorization", "Bearer " + token);
+        if (json != null) requisicao = requisicao.contentType(MediaType.APPLICATION_JSON).body(json);
+        return requisicao.retrieve().toEntity(String.class);
+    }
+
     /** Lê um campo de texto simples de uma resposta JSON. */
     protected static String campo(String json, String nome) {
         var achado = java.util.regex.Pattern.compile("\"" + nome + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
