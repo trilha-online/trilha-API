@@ -1,8 +1,39 @@
 package online.trilha.api.imovel;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface ImovelRepository extends JpaRepository<Imovel, UUID> {
+
+    /**
+     * Os imóveis de um empreendimento que o recorte enxerga — as policies imovel_* do Supabase:
+     * admin vê todos; vendedor vê os dos seus empreendimentos ativos; corretor vinculado vê
+     * só os disponíveis dos empreendimentos ativos da incorporadora dele; qualquer corretor
+     * vê os das propostas em que participa.
+     */
+    @Query(nativeQuery = true, value = """
+            select i.* from imovel i
+              join empreendimento e on e.id = i.empreendimento_id
+             where i.empreendimento_id = :empreendimento
+               and (cast(:admin as boolean)
+                    or (e.ativo and e.incorporadora_id = cast(:incorporadoraPropria as uuid))
+                    or (i.status = 'disponivel' and e.ativo
+                        and e.incorporadora_id = cast(:incorporadoraVinculo as uuid))
+                    or exists (select 1 from proposta p
+                                where p.imovel_id = i.id
+                                  and (p.parceiro_id = cast(:parceiro as uuid)
+                                       or exists (select 1 from proposta_corretor pc
+                                                   where pc.proposta_id = p.id
+                                                     and pc.parceiro_id = cast(:parceiro as uuid)))))
+             order by i.identificacao
+            """)
+    List<Imovel> visiveisDoEmpreendimento(@Param("empreendimento") UUID empreendimento,
+                                          @Param("admin") boolean admin,
+                                          @Param("incorporadoraPropria") UUID incorporadoraPropria,
+                                          @Param("incorporadoraVinculo") UUID incorporadoraVinculo,
+                                          @Param("parceiro") UUID parceiro);
 }

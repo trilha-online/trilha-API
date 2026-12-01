@@ -1,0 +1,166 @@
+package online.trilha.api;
+
+import online.trilha.api.comprador.Comprador;
+import online.trilha.api.comprador.CompradorRepository;
+import online.trilha.api.conta.Conta;
+import online.trilha.api.conta.ContaRepository;
+import online.trilha.api.conta.ContaTipo;
+import online.trilha.api.empreendimento.Empreendimento;
+import online.trilha.api.empreendimento.EmpreendimentoRepository;
+import online.trilha.api.imovel.Imovel;
+import online.trilha.api.imovel.ImovelRepository;
+import online.trilha.api.imovel.ImovelStatus;
+import online.trilha.api.incorporadora.Incorporadora;
+import online.trilha.api.incorporadora.IncorporadoraRepository;
+import online.trilha.api.infra.security.TokenService;
+import online.trilha.api.parceiro.Parceiro;
+import online.trilha.api.parceiro.ParceiroRepository;
+import online.trilha.api.proposta.*;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+/**
+ * Monta os personagens dos testes de permissão: contas, incorporadoras,
+ * corretores, empreendimentos, imóveis e propostas. Tudo com nomes e
+ * documentos únicos, para cenários de testes diferentes não se misturarem
+ * no mesmo banco.
+ */
+@Component
+public class CenarioDeAcesso {
+
+    private final ContaRepository contas;
+    private final IncorporadoraRepository incorporadoras;
+    private final ParceiroRepository parceiros;
+    private final EmpreendimentoRepository empreendimentos;
+    private final ImovelRepository imoveis;
+    private final CompradorRepository compradores;
+    private final PropostaRepository propostas;
+    private final PropostaCorretorRepository divisoes;
+    private final TokenService tokens;
+
+    public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
+                           ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
+                           ImovelRepository imoveis, CompradorRepository compradores,
+                           PropostaRepository propostas, PropostaCorretorRepository divisoes,
+                           TokenService tokens) {
+        this.contas = contas;
+        this.incorporadoras = incorporadoras;
+        this.parceiros = parceiros;
+        this.empreendimentos = empreendimentos;
+        this.imoveis = imoveis;
+        this.compradores = compradores;
+        this.propostas = propostas;
+        this.divisoes = divisoes;
+        this.tokens = tokens;
+    }
+
+    public Conta conta(ContaTipo tipo) {
+        Conta conta = new Conta();
+        conta.setTipo(tipo);
+        conta.setNome(tipo + " de teste");
+        conta.setEmail(unico("conta") + "@trilha.test");
+        return contas.saveAndFlush(conta);
+    }
+
+    /** Token de login sem passar pela rota de login: os testes de permissão não testam o login. */
+    public String token(Conta conta) {
+        return tokens.emitir(conta).token();
+    }
+
+    public Incorporadora incorporadora(Conta dona) {
+        Incorporadora i = new Incorporadora();
+        i.setConta(dona);
+        i.setNome(unico("Incorporadora"));
+        i.setCnpj(unico("cnpj"));
+        i.setEmail(unico("inc") + "@trilha.test");
+        i.setTelefone("53999990000");
+        i.setRespNome("Responsável");
+        i.setRespCpf(unico("cpf"));
+        i.setRespEmail(unico("resp") + "@trilha.test");
+        i.setRespTelefone("53999990000");
+        return incorporadoras.saveAndFlush(i);
+    }
+
+    /** Corretor. Incorporadora nula = Parceiro Trilha (independente). */
+    public Parceiro corretor(Conta conta, Incorporadora vinculo) {
+        Parceiro p = new Parceiro();
+        p.setConta(conta);
+        p.setIncorporadora(vinculo);
+        p.setNome(unico("Corretor"));
+        p.setEmail(unico("corretor") + "@trilha.test");
+        p.setTelefone("53999990000");
+        return parceiros.saveAndFlush(p);
+    }
+
+    public Empreendimento empreendimento(Incorporadora dona, boolean ativo) {
+        Empreendimento e = new Empreendimento();
+        e.setIncorporadora(dona);
+        e.setNome(unico("Empreendimento"));
+        e.setAtivo(ativo);
+        return empreendimentos.saveAndFlush(e);
+    }
+
+    public Imovel imovel(Empreendimento empreendimento, ImovelStatus status) {
+        Imovel i = new Imovel();
+        i.setEmpreendimento(empreendimento);
+        i.setIdentificacao(unico("Apto"));
+        i.setStatus(status);
+        i.setValor(new BigDecimal("600000.00"));
+        return imoveis.saveAndFlush(i);
+    }
+
+    /** Proposta numa unidade, com o corretor principal informado (pode ser nulo: venda direta). */
+    public Proposta proposta(Imovel imovel, Parceiro principal) {
+        Comprador c = new Comprador();
+        c.setNome("Comprador de teste");
+        c.setCpf(unico("cpf"));
+        c.setEmail(unico("comprador") + "@trilha.test");
+        c.setTelefone("53999990000");
+        compradores.saveAndFlush(c);
+
+        Empreendimento e = imovel.getEmpreendimento();
+        Proposta p = new Proposta();
+        p.setImovel(imovel);
+        p.setEmpreendimento(e);
+        p.setIncorporadora(e.getIncorporadora());
+        p.setParceiro(principal);
+        p.setComprador(c);
+        p.setEscopo(PropostaEscopo.incorporadora);
+        p.setValorImovel(new BigDecimal("600000.00"));
+        p.setPrazoMeses(24);
+        p.setPercentualAto(BigDecimal.ZERO);
+        p.setPercentualEntrada(new BigDecimal("20.00"));
+        p.setPercentualComissao(new BigDecimal("6.00"));
+        p.setValorBase(new BigDecimal("663493.17"));
+        p.setValorAto(BigDecimal.ZERO);
+        p.setValorParcela(new BigDecimal("6192.60"));
+        p.setValorEntrada(new BigDecimal("148622.40"));
+        p.setValorSaldo(new BigDecimal("514870.77"));
+        p.setCondicao("{}");
+        return propostas.saveAndFlush(p);
+    }
+
+    /** Um corretor que divide a comissão de uma proposta sem ser o principal. */
+    public void divideComissao(Proposta proposta, Parceiro corretor) {
+        PropostaCorretor d = new PropostaCorretor();
+        d.setId(new PropostaCorretorId(proposta.getId(), corretor.getId()));
+        d.setProposta(proposta);
+        d.setParceiro(corretor);
+        d.setPrincipal(false);
+        d.setPercentual(new BigDecimal("50.00"));
+        d.setValorTotal(new BigDecimal("1000.00"));
+        d.setValorMensal(new BigDecimal("41.67"));
+        divisoes.saveAndFlush(d);
+    }
+
+    public void desativar(Incorporadora incorporadora) {
+        incorporadora.setAtivo(false);
+        incorporadoras.saveAndFlush(incorporadora);
+    }
+
+    private static String unico(String prefixo) {
+        return prefixo + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+}
