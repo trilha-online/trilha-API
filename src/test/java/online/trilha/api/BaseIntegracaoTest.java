@@ -3,6 +3,7 @@ package online.trilha.api;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
@@ -35,5 +36,26 @@ public abstract class BaseIntegracaoTest {
     /** GET que devolve status e corpo em texto. */
     protected ResponseEntity<String> get(String caminho) {
         return api.get().uri(caminho).retrieve().toEntity(String.class);
+    }
+
+    /** GET com o token de login no cabeçalho, como o front vai mandar. */
+    protected ResponseEntity<String> getComToken(String caminho, String token) {
+        return api.get().uri(caminho)
+                .header("Authorization", "Bearer " + token)
+                .retrieve().toEntity(String.class);
+    }
+
+    /** POST com corpo JSON escrito à mão: o teste mostra exatamente o que o front envia. */
+    protected ResponseEntity<String> post(String caminho, String json) {
+        return api.post().uri(caminho)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(json)
+                .retrieve().toEntity(String.class);
+    }
+
+    /** Lê um campo de texto simples de uma resposta JSON. */
+    protected static String campo(String json, String nome) {
+        var achado = java.util.regex.Pattern.compile("\"" + nome + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
+        return achado.find() ? achado.group(1) : null;
     }
 }

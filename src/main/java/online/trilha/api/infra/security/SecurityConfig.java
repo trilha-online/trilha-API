@@ -12,16 +12,23 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(securedEnabled = true)
 public class SecurityConfig {
 
+    private final FiltroDeToken filtroDeToken;
+
+    public SecurityConfig(FiltroDeToken filtroDeToken) {
+        this.filtroDeToken = filtroDeToken;
+    }
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                // API sem sessão: cada requisição se identifica pelo token (o JWT entra no Sprint 2).
+                // API sem sessão: cada requisição se identifica pelo token.
                 // Sem sessão não há cookie para roubar, então a proteção CSRF não se aplica.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -29,11 +36,13 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/login").permitAll()
                         // Tudo que não foi liberado acima exige login. Rota nova nasce fechada.
                         .anyRequest().authenticated())
                 // Sem login: 401 seco, em vez da tela de login do Spring.
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .addFilterBefore(filtroDeToken, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

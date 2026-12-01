@@ -29,6 +29,11 @@ public class TratadorDeErros {
         return resposta(HttpStatus.NOT_FOUND, "Rota não encontrada.", req);
     }
 
+    @ExceptionHandler(CredenciaisInvalidasException.class)
+    public ResponseEntity<ErroDto> credenciaisInvalidas(CredenciaisInvalidasException e, HttpServletRequest req) {
+        return resposta(HttpStatus.UNAUTHORIZED, e.getMessage(), req);
+    }
+
     @ExceptionHandler(RegraDeNegocioException.class)
     public ResponseEntity<ErroDto> regraDeNegocio(RegraDeNegocioException e, HttpServletRequest req) {
         return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(), req);
