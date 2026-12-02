@@ -6,6 +6,7 @@ import online.trilha.api.checklist.*;
 import online.trilha.api.comprador.Comprador;
 import online.trilha.api.comum.EstadoCivil;
 import online.trilha.api.ficha.*;
+import online.trilha.api.importacao.*;
 import online.trilha.api.parcela.*;
 import online.trilha.api.repasse.*;
 import online.trilha.api.comprador.CompradorRepository;
@@ -62,6 +63,8 @@ public class CenarioDeAcesso {
     private final RepasseRepository repasses;
     private final RepasseLoteRepository lotes;
     private final AvisoRepository avisos;
+    private final ImportacaoRepository importacoes;
+    private final ImportacaoLinhaRepository linhasImportacao;
 
     public CenarioDeAcesso(ContaRepository contas, IncorporadoraRepository incorporadoras,
                            ParceiroRepository parceiros, EmpreendimentoRepository empreendimentos,
@@ -73,7 +76,8 @@ public class CenarioDeAcesso {
                            FichaQualificacaoRepository fichasComprador,
                            FichaVendedorRepository fichasVendedor,
                            ParcelaRepository parcelas, RepasseRepository repasses,
-                           RepasseLoteRepository lotes, AvisoRepository avisos) {
+                           RepasseLoteRepository lotes, AvisoRepository avisos,
+                           ImportacaoRepository importacoes, ImportacaoLinhaRepository linhasImportacao) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -93,6 +97,8 @@ public class CenarioDeAcesso {
         this.repasses = repasses;
         this.lotes = lotes;
         this.avisos = avisos;
+        this.importacoes = importacoes;
+        this.linhasImportacao = linhasImportacao;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -396,6 +402,38 @@ public class CenarioDeAcesso {
     /** Grava uma alteração feita no teste (ex.: tipo, percentual de comissão). */
     public Incorporadora salvar(Incorporadora incorporadora) {
         return incorporadoras.saveAndFlush(incorporadora);
+    }
+
+    /** Unidade com identificação e valor informados. */
+    public Imovel unidade(Empreendimento empreendimento, String identificacao, ImovelStatus status, String valor) {
+        Imovel i = new Imovel();
+        i.setEmpreendimento(empreendimento);
+        i.setIdentificacao(identificacao);
+        i.setStatus(status);
+        i.setValor(valor == null ? null : new BigDecimal(valor));
+        return imoveis.saveAndFlush(i);
+    }
+
+    /**
+     * Importação já lida pela IA, aguardando revisão, com uma linha por par
+     * "identificação=valor" (identificação vazia = linha sem identificação).
+     */
+    public Importacao importacao(Incorporadora incorporadora, String... linhas) {
+        Importacao imp = new Importacao();
+        imp.setIncorporadora(incorporadora);
+        imp.setArquivoNome("tabela.pdf");
+        imp.setStatus(ImportacaoStatus.aguardando_revisao);
+        imp = importacoes.saveAndFlush(imp);
+        for (int i = 0; i < linhas.length; i++) {
+            String[] partes = linhas[i].split("=");
+            ImportacaoLinha l = new ImportacaoLinha();
+            l.setImportacao(imp);
+            l.setOrdem(i);
+            l.setIdentificacao(partes[0].isEmpty() ? null : partes[0]);
+            l.setValor(new BigDecimal(partes[1]));
+            linhasImportacao.saveAndFlush(l);
+        }
+        return imp;
     }
 
     public void desativar(Incorporadora incorporadora) {
