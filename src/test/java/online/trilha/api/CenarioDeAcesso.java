@@ -454,6 +454,12 @@ public class CenarioDeAcesso {
         return modelos.saveAndFlush(m);
     }
 
+    /** Troca o CPF de um comprador já gravado (para testes que precisam de um CPF válido). */
+    public void trocarCpf(Comprador comprador, String cpf) {
+        comprador.setCpf(cpf);
+        compradores.saveAndFlush(comprador);
+    }
+
     public void desativar(Incorporadora incorporadora) {
         incorporadora.setAtivo(false);
         incorporadoras.saveAndFlush(incorporadora);

@@ -115,6 +115,25 @@ public class SimuladorService {
         return new Escolha(e, imovel, valem.origem(), opcao, condicao);
     }
 
+    /** A unidade que a Trilha vai negociar, com as opções que valem (vazias no proprietário PF). */
+    public record Negociavel(Empreendimento empreendimento, Imovel imovel, OpcoesQueValem opcoes) {
+    }
+
+    /**
+     * Para a negociação da Trilha: a mesma conferência do simulador (unidade
+     * disponível, com valor, empreendimento e incorporadora no ar), mas
+     * aceitando o imóvel do proprietário PF.
+     */
+    public Negociavel negociavel(UUID empreendimentoId, UUID imovelId) {
+        Empreendimento e = simulador.negociavel(empreendimentoId).orElseThrow(SimuladorService::unidadeSaiu);
+        Imovel imovel = imoveis.aVendaDoEmpreendimento(empreendimentoId).stream()
+                .filter(i -> i.getId().equals(imovelId))
+                .findFirst()
+                .orElseThrow(SimuladorService::unidadeSaiu);
+        return new Negociavel(e, imovel,
+                OpcoesQueValem.resolver(opcoes.daIncorporadora(e.getIncorporadora().getId()), e.getId()));
+    }
+
     private static RegraDeNegocioException unidadeSaiu() {
         return new RegraDeNegocioException("Esta unidade não está mais disponível. Volte e escolha outra unidade.");
     }

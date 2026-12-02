@@ -3,6 +3,7 @@ package online.trilha.api.simulador;
 import online.trilha.api.empreendimento.Empreendimento;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,4 +32,16 @@ public interface SimuladorRepository extends Repository<Empreendimento, UUID> {
              order by e.nome
             """)
     List<Empreendimento> simulaveis();
+
+    /**
+     * Para a negociação da Trilha: o empreendimento no ar, de incorporadora
+     * ativa — INCLUSIVE proprietário PF, que não tem opção cadastrada e só sai
+     * por condição especial. Nunca usar na rota pública.
+     */
+    @Query(nativeQuery = true, value = """
+            select e.* from empreendimento e
+              join incorporadora i on i.id = e.incorporadora_id
+             where e.id = :id and e.ativo and i.ativo
+            """)
+    java.util.Optional<Empreendimento> negociavel(@Param("id") UUID id);
 }

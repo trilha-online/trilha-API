@@ -18,14 +18,11 @@ import online.trilha.api.opcaopagamento.OpcoesQueValem;
 import online.trilha.api.simulador.SimuladorService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static online.trilha.api.infra.validacao.Documentos.digitos;
@@ -64,7 +61,6 @@ public class EnvioPropostaService {
     private final ParceiroRepository parceiros;
     private final ContaRepository contas;
     private final AvisoRepository avisos;
-    private final JsonMapper json = JsonMapper.builder().build();
 
     public EnvioPropostaService(SimuladorService simulador, PropostaRepository propostas,
                                 CompradorRepository compradores, ParceiroRepository parceiros,
@@ -148,16 +144,8 @@ public class EnvioPropostaService {
                 ? PropostaEscopo.empreendimento : PropostaEscopo.incorporadora);
         p.setOpcaoPagamento(escolha.opcao());
         p.setValorImovel(escolha.imovel().getValor());
-        p.setPrazoMeses(c.prazoMeses());
-        p.setPercentualAto(c.percentualAto());
-        p.setPercentualEntrada(c.percentualEntrada());
-        p.setPercentualComissao(c.percentualComissao());
-        p.setValorBase(c.base());
-        p.setValorAto(c.ato());
-        p.setValorParcela(c.parcela());
-        p.setValorEntrada(c.entrada());
-        p.setValorSaldo(c.saldoFinanciar());
-        p.setCondicao(condicaoCongelada(escolha.opcao().getOrdem(), c));
+        CondicaoCongelada.preencher(p, c);
+        p.setCondicao(CondicaoCongelada.json(escolha.opcao().getOrdem(), c));
         p.setObservacao(dados.observacao() == null || dados.observacao().isBlank() ? null : dados.observacao().trim());
         if (usuario != null) p.setCriadaPor(contas.getReferenceById(usuario.id()));
         Proposta gravada = propostas.saveAndFlush(p);
@@ -236,32 +224,6 @@ public class EnvioPropostaService {
     }
 
     // ---------------------------------------------------------------- apoio
-
-    /** O retrato da condição no dia, em JSON, com os mesmos nomes de campo do painel. */
-    private String condicaoCongelada(int ordem, Condicao c) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("ordem", ordem);
-        m.put("prazoMeses", c.prazoMeses());
-        m.put("percentualEntrada", c.percentualEntrada());
-        m.put("percentualAto", c.percentualAto());
-        m.put("percentualComissao", c.percentualComissao());
-        m.put("base", c.base());
-        m.put("entrada", c.entrada());
-        m.put("ato", c.ato());
-        m.put("totalNaTrilha", c.totalNaTrilha());
-        m.put("saldoFinanciar", c.saldoFinanciar());
-        m.put("gestao", c.gestao());
-        m.put("parcela", c.parcela());
-        m.put("primeiraParcela", c.primeiraParcela());
-        m.put("temSobra", c.temSobra());
-        m.put("comissaoTotal", c.comissaoTotal());
-        m.put("comissaoMensal", c.comissaoMensal());
-        m.put("incorporadoraNaTrilha", c.incorporadoraNaTrilha());
-        m.put("incorporadoraMensal", c.incorporadoraMensal());
-        m.put("incorporadoraTotal", c.incorporadoraTotal());
-        m.put("comissaoCabe", c.comissaoCabe());
-        return json.writeValueAsString(m);
-    }
 
     /** O sino da Trilha: proposta nova para analisar. */
     private void avisarATrilha(Proposta p, Parceiro corretor, SimuladorService.Escolha escolha) {
