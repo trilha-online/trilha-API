@@ -75,4 +75,8 @@ public interface ImovelRepository extends JpaRepository<Imovel, UUID> {
     /** Todas as unidades do empreendimento, de qualquer status, sem recorte (uso interno). */
     @Query("select i from Imovel i where i.empreendimento.id = :empreendimento")
     List<Imovel> doEmpreendimento(@Param("empreendimento") UUID empreendimento);
+
+    /** A unidade travada até o fim da transação. */
+    @Query(nativeQuery = true, value = "select * from imovel where id = :id for update")
+    java.util.Optional<Imovel> travar(@Param("id") UUID id);
 }

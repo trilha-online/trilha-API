@@ -57,6 +57,7 @@ public class CenarioDeAcesso {
     private final NegocioRepository negocios;
     private final ChecklistItemRepository tarefas;
     private final ChecklistArquivoRepository arquivos;
+    private final ChecklistModeloRepository modelos;
     private final FichaQualificacaoRepository fichasComprador;
     private final FichaVendedorRepository fichasVendedor;
     private final ParcelaRepository parcelas;
@@ -77,7 +78,8 @@ public class CenarioDeAcesso {
                            FichaVendedorRepository fichasVendedor,
                            ParcelaRepository parcelas, RepasseRepository repasses,
                            RepasseLoteRepository lotes, AvisoRepository avisos,
-                           ImportacaoRepository importacoes, ImportacaoLinhaRepository linhasImportacao) {
+                           ImportacaoRepository importacoes, ImportacaoLinhaRepository linhasImportacao,
+                           ChecklistModeloRepository modelos) {
         this.contas = contas;
         this.incorporadoras = incorporadoras;
         this.parceiros = parceiros;
@@ -99,6 +101,7 @@ public class CenarioDeAcesso {
         this.avisos = avisos;
         this.importacoes = importacoes;
         this.linhasImportacao = linhasImportacao;
+        this.modelos = modelos;
     }
 
     public Conta conta(ContaTipo tipo) {
@@ -434,6 +437,21 @@ public class CenarioDeAcesso {
             linhasImportacao.saveAndFlush(l);
         }
         return imp;
+    }
+
+    /** Uma linha da receita do checklist. Vendedor nulo = vale para todo negócio. Título único. */
+    public ChecklistModelo modelo(String titulo, ChecklistAtor ator, online.trilha.api.incorporadora.IncorporadoraTipo vendedor,
+                                  boolean ativo) {
+        ChecklistModelo m = new ChecklistModelo();
+        m.setEtapa("Etapa de teste");
+        m.setEtapaOrdem(1);
+        m.setOrdem(1);
+        m.setTitulo(titulo);
+        m.setAtor(ator);
+        m.setTipo(ChecklistTipo.documento);
+        m.setVendedor(vendedor);
+        m.setAtivo(ativo);
+        return modelos.saveAndFlush(m);
     }
 
     public void desativar(Incorporadora incorporadora) {

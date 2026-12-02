@@ -35,4 +35,19 @@ public interface PropostaRepository extends JpaRepository<Proposta, UUID> {
                             where comprador_id = :comprador and status in ('enviada', 'em_analise', 'aceita'))
             """)
     boolean temPropostaAberta(@Param("comprador") UUID comprador);
+
+    /** A proposta travada até o fim da transação: duas decisões ao mesmo tempo esperam uma pela outra. */
+    @Query(nativeQuery = true, value = "select * from proposta where id = :id for update")
+    java.util.Optional<Proposta> travar(@Param("id") UUID id);
+
+    /**
+     * Aceitar uma proposta invalida as outras ainda abertas da mesma unidade —
+     * a unidade saiu do estoque. Elas não são recusadas: ninguém disse não a elas.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update proposta set status = 'invalidada', decidida_em = now(), decidida_por = cast(:conta as uuid)
+             where imovel_id = :imovel and id <> :aceita and status in ('enviada', 'em_analise')
+            """)
+    int invalidarConcorrentes(@Param("imovel") UUID imovel, @Param("aceita") UUID aceita, @Param("conta") UUID conta);
 }
