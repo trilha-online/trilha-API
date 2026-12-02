@@ -32,6 +32,12 @@ public final class Documentos {
         return n == 10 || n == 11;
     }
 
+    /** Só os dígitos, sem o DDI 55 quando ele vem na frente (12 ou 13 dígitos). */
+    public static String telefoneNacional(String valor) {
+        String d = digitos(valor);
+        return (d.length() == 12 || d.length() == 13) && d.startsWith("55") ? d.substring(2) : d;
+    }
+
     private static int digitoVerificador(String cpf, int quantos, int pesoInicial) {
         int soma = 0;
         for (int i = 0; i < quantos; i++) soma += (cpf.charAt(i) - '0') * (pesoInicial - i);

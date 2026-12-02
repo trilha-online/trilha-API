@@ -3,8 +3,6 @@ package online.trilha.api.checklist;
 import online.trilha.api.conta.ContaRepository;
 import online.trilha.api.ficha.FichaQualificacaoRepository;
 import online.trilha.api.ficha.FichaVendedorRepository;
-import online.trilha.api.imovel.ImovelRepository;
-import online.trilha.api.imovel.ImovelStatus;
 import online.trilha.api.infra.acesso.RecorteDeAcesso;
 import online.trilha.api.infra.exception.RecursoNaoEncontradoException;
 import online.trilha.api.infra.exception.RegraDeNegocioException;
@@ -31,12 +29,8 @@ import java.util.UUID;
  * Negócio cancelado não tem mais checklist para mexer: 422. (No painel, a escrita
  * passava e não mudava nada.)
  *
- * Toda escrita trava o negócio primeiro, e no fim confere se o fechamento acabou:
- * tudo concluído ou dispensado = negócio em jornada e imóvel em trilha; uma tarefa
- * reaberta depois disso = volta para o fechamento, imóvel em negociação.
- *
- * Fica para outros sprints, de propósito: gerar as parcelas quando a trilha começa
- * (Sprint 6, gerar_parcelas) e os avisos de andamento por nível (Sprint 7).
+ * Toda escrita trava o negócio primeiro, e no fim confere se o fechamento acabou
+ * (AndamentoDoFechamento).
  */
 @Service
 @Transactional
@@ -50,19 +44,20 @@ public class TarefaService {
     private final ChecklistArquivoRepository arquivos;
     private final FichaQualificacaoRepository fichas;
     private final FichaVendedorRepository fichasVendedor;
-    private final ImovelRepository imoveis;
+    private final AndamentoDoFechamento andamento;
     private final ContaRepository contas;
 
     public TarefaService(NegocioService negocios, NegocioRepository negocioRepo, ChecklistItemRepository tarefas,
                          ChecklistArquivoRepository arquivos, FichaQualificacaoRepository fichas,
-                         FichaVendedorRepository fichasVendedor, ImovelRepository imoveis, ContaRepository contas) {
+                         FichaVendedorRepository fichasVendedor, AndamentoDoFechamento andamento,
+                         ContaRepository contas) {
         this.negocios = negocios;
         this.negocioRepo = negocioRepo;
         this.tarefas = tarefas;
         this.arquivos = arquivos;
         this.fichas = fichas;
         this.fichasVendedor = fichasVendedor;
-        this.imoveis = imoveis;
+        this.andamento = andamento;
         this.contas = contas;
     }
 
@@ -81,7 +76,7 @@ public class TarefaService {
         t.setEmitidoEm(d.emitidoEm());
         t.setValidoAte(d.validoAte());
         carimbar(recorte, t);
-        seguirOChecklist(a.negocio());
+        andamento.seguir(a.negocio());
     }
 
     /**
@@ -100,7 +95,7 @@ public class TarefaService {
         mudarStatus(t, dados.aprovado() ? ChecklistStatus.concluido : ChecklistStatus.reprovado);
         t.setObservacao(texto(dados.observacao()));
         carimbar(recorte, t);
-        seguirOChecklist(a.negocio());
+        andamento.seguir(a.negocio());
     }
 
     /** "Não se aplica": só a Trilha, e só o que está pendente — dispensar algo feito seria apagar um fato. */
@@ -117,7 +112,7 @@ public class TarefaService {
         t.setStatus(ChecklistStatus.nao_se_aplica);
         t.setDispensaMotivo(dados.motivo().trim());
         carimbar(recorte, t);
-        seguirOChecklist(a.negocio());
+        andamento.seguir(a.negocio());
     }
 
     /** Desfazer: marcar errado acontece, e um checklist sem volta é um checklist em que ninguém marca. */
@@ -128,7 +123,7 @@ public class TarefaService {
         t.setDispensaMotivo(null);
         t.setConcluidoPor(null);
         t.setConcluidoEm(null);
-        seguirOChecklist(a.negocio());
+        andamento.seguir(a.negocio());
     }
 
     /** Ao anexar, a validade é uma estimativa de 30 dias; quem tem o papel na mão sabe a data real. */
@@ -208,28 +203,6 @@ public class TarefaService {
     private void carimbar(RecorteDeAcesso recorte, ChecklistItem t) {
         t.setConcluidoPor(contas.getReferenceById(recorte.usuario().id()));
         t.setConcluidoEm(OffsetDateTime.now());
-    }
-
-    /**
-     * O negócio segue o checklist (negocio_seque_o_checklist): acabou o fechamento,
-     * começa a trilha; reabriu uma tarefa depois disso, volta para o fechamento.
-     * Reprovado conta como "falta".
-     */
-    private void seguirOChecklist(Negocio n) {
-        if (n.getStatus() != NegocioStatus.em_fechamento && n.getStatus() != NegocioStatus.em_jornada) return;
-
-        boolean falta = tarefas.doNegocio(n.getId()).stream()
-                .anyMatch(x -> x.getStatus() != ChecklistStatus.concluido && x.getStatus() != ChecklistStatus.nao_se_aplica);
-
-        if (!falta && n.getStatus() == NegocioStatus.em_fechamento) {
-            n.setStatus(NegocioStatus.em_jornada);
-            if (n.getJornadaInicio() == null) n.setJornadaInicio(OffsetDateTime.now());
-            imoveis.travar(n.getImovel().getId()).orElseThrow().setStatus(ImovelStatus.em_trilha);
-            // Sprint 6: gerar as parcelas, o ato e o rateio aqui (gerar_parcelas).
-        } else if (falta && n.getStatus() == NegocioStatus.em_jornada) {
-            n.setStatus(NegocioStatus.em_fechamento);
-            imoveis.travar(n.getImovel().getId()).orElseThrow().setStatus(ImovelStatus.em_negociacao);
-        }
     }
 
     private static String texto(String t) {
