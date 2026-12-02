@@ -28,4 +28,11 @@ public interface PropostaRepository extends JpaRepository<Proposta, UUID> {
     long countByEmpreendimento_Id(UUID empreendimento);
 
     long countByImovel_Id(UUID imovel);
+
+    /** O comprador tem proposta que ainda prende o CPF? Enviada, em análise e aceita prendem; as outras liberam. */
+    @Query(nativeQuery = true, value = """
+            select exists (select 1 from proposta
+                            where comprador_id = :comprador and status in ('enviada', 'em_analise', 'aceita'))
+            """)
+    boolean temPropostaAberta(@Param("comprador") UUID comprador);
 }

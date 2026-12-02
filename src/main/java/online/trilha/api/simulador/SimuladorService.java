@@ -4,7 +4,9 @@ import online.trilha.api.condicao.CalculadoraDeCondicao;
 import online.trilha.api.empreendimento.Empreendimento;
 import online.trilha.api.imovel.Imovel;
 import online.trilha.api.imovel.ImovelRepository;
+import online.trilha.api.condicao.Condicao;
 import online.trilha.api.infra.exception.RecursoNaoEncontradoException;
+import online.trilha.api.infra.exception.RegraDeNegocioException;
 import online.trilha.api.opcaopagamento.OpcaoPagamento;
 import online.trilha.api.opcaopagamento.OpcaoPagamentoRepository;
 import online.trilha.api.opcaopagamento.OpcoesQueValem;
@@ -78,6 +80,48 @@ public class SimuladorService {
 
         return new SimuladorDto.Simulacao(e.getId(), e.getNome(), incorporadora.getNome(), unidade(imovel),
                 imovel.getValor(), valem.origem(), condicoes);
+    }
+
+    /** A escolha do corretor, conferida agora: o que vai congelado na proposta. */
+    public record Escolha(Empreendimento empreendimento, Imovel imovel, OpcoesQueValem.Origem origem,
+                          OpcaoPagamento opcao, Condicao condicao) {
+    }
+
+    /**
+     * Refaz a simulação no momento do envio. Não é redundância: é o que garante
+     * que a unidade ainda está à venda e que os números são os de agora, não os
+     * da tela que o corretor abriu há meia hora.
+     */
+    public Escolha escolher(UUID empreendimentoId, UUID imovelId, int ordem) {
+        Empreendimento e = simulador.simulaveis().stream()
+                .filter(x -> x.getId().equals(empreendimentoId))
+                .findFirst()
+                .orElseThrow(SimuladorService::unidadeSaiu);
+        Imovel imovel = imoveis.aVendaDoEmpreendimento(empreendimentoId).stream()
+                .filter(i -> i.getId().equals(imovelId))
+                .findFirst()
+                .orElseThrow(SimuladorService::unidadeSaiu);
+
+        var incorporadora = e.getIncorporadora();
+        OpcoesQueValem valem = OpcoesQueValem.resolver(opcoes.daIncorporadora(incorporadora.getId()), e.getId());
+        OpcaoPagamento opcao = valem.opcoes().stream()
+                .filter(o -> o.getOrdem() == ordem)
+                .findFirst()
+                .orElseThrow(SimuladorService::condicaoSaiu);
+        Condicao condicao = CalculadoraDeCondicao.calcular(imovel.getValor(), opcao.getPrazoMeses(),
+                        opcao.getPercentualEntrada(), opcao.getPercentualAto(), incorporadora.getPercentualComissao())
+                .filter(Condicao::comissaoCabe)
+                .orElseThrow(SimuladorService::condicaoSaiu);
+        return new Escolha(e, imovel, valem.origem(), opcao, condicao);
+    }
+
+    private static RegraDeNegocioException unidadeSaiu() {
+        return new RegraDeNegocioException("Esta unidade não está mais disponível. Volte e escolha outra unidade.");
+    }
+
+    private static RegraDeNegocioException condicaoSaiu() {
+        return new RegraDeNegocioException(
+                "Esta condição de pagamento não vale mais para esta unidade. Refaça a simulação.");
     }
 
     private Empreendimento simulavel(UUID empreendimentoId) {

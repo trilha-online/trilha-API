@@ -34,4 +34,12 @@ public interface ParceiroRepository extends JpaRepository<Parceiro, UUID> {
     List<Parceiro> visiveis(@Param("admin") boolean admin,
                             @Param("conta") UUID conta,
                             @Param("incorporadoraPropria") UUID incorporadoraPropria);
+
+    /** Corretores com este e-mail (sem diferenciar maiúsculas) ou este documento. Identidade é e-mail OU documento. */
+    @Query(nativeQuery = true, value = """
+            select * from parceiro
+             where lower(email) = lower(:email)
+                or (cast(:documento as text) is not null and documento = cast(:documento as text))
+            """)
+    List<Parceiro> porEmailOuDocumento(@Param("email") String email, @Param("documento") String documento);
 }
