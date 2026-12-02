@@ -11,4 +11,6 @@ public interface ChecklistArquivoRepository extends JpaRepository<ChecklistArqui
 
     @Query("select a from ChecklistArquivo a where a.negocio.id = :negocio order by a.createdAt")
     List<ChecklistArquivo> doNegocio(@Param("negocio") UUID negocio);
+
+    boolean existsByChecklistItem_Id(UUID tarefa);
 }

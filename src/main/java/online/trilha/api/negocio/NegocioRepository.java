@@ -31,4 +31,8 @@ public interface NegocioRepository extends JpaRepository<Negocio, UUID> {
     long countByEmpreendimento_Id(UUID empreendimento);
 
     long countByImovel_Id(UUID imovel);
+
+    /** Trava o negócio: as escritas do checklist de um mesmo negócio passam uma de cada vez. */
+    @Query(nativeQuery = true, value = "select * from negocio where id = :id for update")
+    java.util.Optional<Negocio> travar(@Param("id") UUID id);
 }
