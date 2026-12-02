@@ -67,6 +67,11 @@ public class TratadorDeErros {
                 "O banco recusou a gravação: há registros ligados a este, ou um dado repetido.", req);
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErroDto> arquivoGrande(RuntimeException e, HttpServletRequest req) {
+        return resposta(HttpStatus.CONTENT_TOO_LARGE, "Arquivo muito grande. O limite é 15 MB.", req);
+    }
+
     @ExceptionHandler(SemPermissaoException.class)
     public ResponseEntity<ErroDto> semPermissaoParaIsto(SemPermissaoException e, HttpServletRequest req) {
         return resposta(HttpStatus.FORBIDDEN, e.getMessage(), req);
