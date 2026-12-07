@@ -41,7 +41,7 @@ public record ChecklistDto(
             boolean podeAbrirArquivos, List<ArquivoDto> arquivos) {
     }
 
-    /** Os dados do anexo. O download entra no Sprint 5, com o R2. */
+    /** Os dados do anexo. Para abrir: GET /api/v1/arquivos/{id}/link. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ArquivoDto(UUID id, String nomeOriginal, String tipoMime, Long tamanhoBytes,
                              ArquivoPessoa pessoa, OffsetDateTime enviadoEm) {

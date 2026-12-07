@@ -72,6 +72,12 @@ public class TratadorDeErros {
         return resposta(HttpStatus.CONTENT_TOO_LARGE, "Arquivo muito grande. O limite é 15 MB.", req);
     }
 
+    @ExceptionHandler(online.trilha.api.infra.armazenamento.ArmazenamentoIndisponivelException.class)
+    public ResponseEntity<ErroDto> armazenamento(online.trilha.api.infra.armazenamento.ArmazenamentoIndisponivelException e,
+                                                 HttpServletRequest req) {
+        return resposta(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), req);
+    }
+
     @ExceptionHandler(SemPermissaoException.class)
     public ResponseEntity<ErroDto> semPermissaoParaIsto(SemPermissaoException e, HttpServletRequest req) {
         return resposta(HttpStatus.FORBIDDEN, e.getMessage(), req);

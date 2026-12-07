@@ -22,6 +22,9 @@ public final class Fechamento {
     /** A etapa com os documentos pessoais do vendedor pessoa física. */
     public static final String ETAPA_VENDEDOR = "Documentação do vendedor";
 
+    /** A tarefa onde fica o contrato assinado por todas as partes (receita do checklist, V8). */
+    public static final String CONTRATO_ASSINADO = "Contrato assinado por todos";
+
     private static final Collator PT_BR = Collator.getInstance(Locale.of("pt", "BR"));
 
     private Fechamento() {
@@ -106,6 +109,23 @@ public final class Fechamento {
      * Tarefa do corretor = documentos do comprador: só o principal e a Trilha.
      */
     public static boolean podeAbrirArquivos(ChecklistItem t, PapelNoNegocio papel) {
+        return podeAbrirArquivos(t, papel, online.trilha.api.negocio.NegocioDetalheDto.Fase.fechamento);
+    }
+
+    /**
+     * Na trilha, os corretores (principal ou não) só abrem o contrato assinado
+     * por todos — decisões 3 e 4 da matriz (01/dez). No fechamento vale a regra acima.
+     */
+    public static boolean podeAbrirArquivos(ChecklistItem t, PapelNoNegocio papel,
+                                            online.trilha.api.negocio.NegocioDetalheDto.Fase fase) {
+        boolean corretor = papel == PapelNoNegocio.corretor || papel == PapelNoNegocio.corretor_principal;
+        if (corretor && fase == online.trilha.api.negocio.NegocioDetalheDto.Fase.trilha) {
+            return CONTRATO_ASSINADO.equals(t.getTitulo());
+        }
+        return regraDoFechamento(t, papel);
+    }
+
+    private static boolean regraDoFechamento(ChecklistItem t, PapelNoNegocio papel) {
         if (papel == PapelNoNegocio.admin) return true;
         if (ETAPA_VENDEDOR.equals(t.getEtapa())) return papel == PapelNoNegocio.vendedor;
         if (papel == PapelNoNegocio.vendedor && t.getAtor() == ChecklistAtor.incorporadora) return true;

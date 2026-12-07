@@ -38,6 +38,7 @@ public class ChecklistService {
     public ChecklistDto doNegocio(RecorteDeAcesso recorte, UUID negocioId) {
         Negocio negocio = negocios.visivel(recorte, negocioId);
         PapelNoNegocio papel = PapelNoNegocio.de(recorte, negocio);
+        online.trilha.api.negocio.NegocioDetalheDto.Fase fase = NegocioService.fase(negocio);
 
         List<ChecklistItem> lista = tarefas.doNegocio(negocioId);
         Map<UUID, List<ChecklistArquivo>> anexos = arquivos.doNegocio(negocioId).stream()
@@ -50,7 +51,7 @@ public class ChecklistService {
                     : nivel.isEmpty() || e.nivel() <= nivel.getAsInt() ? Situacao.liberada
                     : Situacao.bloqueada;
             List<TarefaDto> doEtapa = e.tarefas().stream()
-                    .map(t -> tarefa(t, papel, anexos.getOrDefault(t.getId(), List.of())))
+                    .map(t -> tarefa(t, papel, fase, anexos.getOrDefault(t.getId(), List.of())))
                     .toList();
             return new EtapaDto(e.nome(), e.nivel(), situacao, feitas, e.tarefas().size(), doEtapa);
         }).toList();
@@ -63,8 +64,9 @@ public class ChecklistService {
                 etapas);
     }
 
-    private static TarefaDto tarefa(ChecklistItem t, PapelNoNegocio papel, List<ChecklistArquivo> anexos) {
-        boolean podeAbrir = Fechamento.podeAbrirArquivos(t, papel);
+    private static TarefaDto tarefa(ChecklistItem t, PapelNoNegocio papel,
+                                    online.trilha.api.negocio.NegocioDetalheDto.Fase fase, List<ChecklistArquivo> anexos) {
+        boolean podeAbrir = Fechamento.podeAbrirArquivos(t, papel, fase);
         return new TarefaDto(t.getId(), t.getOrdem(), t.getTitulo(), t.getAtor(), t.getTipo(),
                 t.isInterna(), t.isExigeValidade(), t.isPedeConjuge(), t.getInstrucoes(),
                 t.getStatus(), t.getDispensaMotivo(), t.getReferenciaExterna(), t.getObservacao(),
