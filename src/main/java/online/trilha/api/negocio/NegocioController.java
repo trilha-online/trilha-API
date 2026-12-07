@@ -32,15 +32,18 @@ public class NegocioController {
     private final ParcelaService parcelas;
     private final RepasseService repasses;
     private final RecorteService recortes;
+    private final CancelamentoService cancelamentos;
 
     public NegocioController(NegocioService negocios, ChecklistService checklists, FichaService fichas,
-                             ParcelaService parcelas, RepasseService repasses, RecorteService recortes) {
+                             ParcelaService parcelas, RepasseService repasses, RecorteService recortes,
+                            CancelamentoService cancelamentos) {
         this.negocios = negocios;
         this.checklists = checklists;
         this.fichas = fichas;
         this.parcelas = parcelas;
         this.repasses = repasses;
         this.recortes = recortes;
+        this.cancelamentos = cancelamentos;
     }
 
     @GetMapping
@@ -76,5 +79,15 @@ public class NegocioController {
     @GetMapping("/{id}/repasses")
     public RepassesDto repasses(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         return repasses.doNegocio(recortes.de(usuario), id);
+    }
+
+    /** Só a Trilha. Devolve o negócio já cancelado. */
+    @org.springframework.web.bind.annotation.PostMapping("/{id}/cancelar")
+    public NegocioDetalheDto cancelar(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
+                                      @org.springframework.web.bind.annotation.RequestBody
+                                      @jakarta.validation.Valid CancelamentoDto dados) {
+        var r = recortes.de(usuario);
+        cancelamentos.cancelar(r, id, dados);
+        return negocios.detalhe(r, id);
     }
 }
