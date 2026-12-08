@@ -18,18 +18,21 @@ import java.time.OffsetDateTime;
  *
  * Reprovado conta como "em aberto".
  *
- * Fica para outros sprints, de propósito: gerar as parcelas quando a trilha
- * começa (Sprint 6, gerar_parcelas) e os avisos de andamento por nível (Sprint 7).
+ * Quando a trilha começa, as parcelas nascem ali mesmo, já divididas (GeradorDeParcelas).
+ * Fica para o Sprint 7: os avisos de andamento por nível.
  */
 @Component
 public class AndamentoDoFechamento {
 
     private final ChecklistItemRepository tarefas;
     private final ImovelRepository imoveis;
+    private final online.trilha.api.parcela.GeradorDeParcelas parcelas;
 
-    public AndamentoDoFechamento(ChecklistItemRepository tarefas, ImovelRepository imoveis) {
+    public AndamentoDoFechamento(ChecklistItemRepository tarefas, ImovelRepository imoveis,
+                                 online.trilha.api.parcela.GeradorDeParcelas parcelas) {
         this.tarefas = tarefas;
         this.imoveis = imoveis;
+        this.parcelas = parcelas;
     }
 
     public void seguir(Negocio n) {
@@ -42,7 +45,7 @@ public class AndamentoDoFechamento {
             n.setStatus(NegocioStatus.em_jornada);
             if (n.getJornadaInicio() == null) n.setJornadaInicio(OffsetDateTime.now());
             imoveis.travar(n.getImovel().getId()).orElseThrow().setStatus(ImovelStatus.em_trilha);
-            // Sprint 6: gerar as parcelas, o ato e o rateio aqui (gerar_parcelas).
+            parcelas.gerar(n);
         } else if (falta && n.getStatus() == NegocioStatus.em_jornada) {
             n.setStatus(NegocioStatus.em_fechamento);
             imoveis.travar(n.getImovel().getId()).orElseThrow().setStatus(ImovelStatus.em_negociacao);
