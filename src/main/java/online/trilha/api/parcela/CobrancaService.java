@@ -36,10 +36,9 @@ import java.util.UUID;
  *   5. na conta REAL do Asaas, só negócio liberado para cobrança;
  *   6. vencimento no passado: o Asaas recusa, e a mensagem diz o que fazer.
  *
- * A conversa com o Asaas fica FORA de transação (é rede, pode demorar): lê e
- * confere numa transação curta, fala com o Asaas, grava o resultado em outra —
- * e só grava se ninguém gravou antes (dois cliques ao mesmo tempo). Se cair no
- * meio, a próxima tentativa reencontra a mesma cobrança pela referência.
+ * A parcela fica travada durante a conversa com o Asaas (ver cobrar). Se a
+ * API cair no meio, a próxima tentativa reencontra a mesma cobrança no Asaas
+ * pela referência externa.
  *
  * Também aqui: cancelar no Asaas as cobranças em aberto de um negócio
  * cancelado (decisão de 08/dez — o painel não fazia).
@@ -93,37 +92,47 @@ public class CobrancaService {
         return cobrar(parcelaId);
     }
 
-    /** O coração, sem conferir quem pediu: quem chama já conferiu (o botão; a rotina diária). */
+    /**
+     * O coração, sem conferir quem pediu: quem chama já conferiu (o botão; a
+     * rotina diária). A parcela fica TRAVADA durante toda a conversa com o
+     * Asaas: um segundo pedido ao mesmo tempo (dois cliques, ou o clique e a
+     * rotina) espera, e quando entra a parcela já tem a cobrança — devolve a
+     * mesma. Sem a trava, os dois procurariam no Asaas, não achariam nada e os
+     * dois criariam (o painel tinha essa brecha).
+     */
     public Gerada cobrar(UUID parcelaId) {
-        Pedido pedido = leitura.execute(s -> pedido(parcelaId));
-        if (pedido.linkExistente() != null || pedido.jaCobrada()) return new Gerada(pedido.linkExistente());
-
-        try {
-            String clienteId = pedido.clienteId();
-            if (clienteId == null) {
-                clienteId = asaas.garantirCliente(pedido.ambiente(), pedido.cliente());
-                String id = clienteId;
-                transacao.executeWithoutResult(s -> compradores.findById(pedido.compradorId())
-                        .ifPresent(c -> c.setAsaasClienteId(id)));
-            }
-            ClienteAsaas.Cobranca cobranca = asaas.garantirCobranca(pedido.ambiente(), new ClienteAsaas.DadosCobranca(
-                    clienteId, parcelaId.toString(), pedido.valor(), pedido.vencimento(), pedido.descricao(),
-                    pedido.multa(), pedido.juros()));
-
-            return transacao.execute(s -> {
-                Parcela p = parcelas.travar(parcelaId).orElseThrow();
-                if (p.getAsaasCobrancaId() != null) return new Gerada(p.getAsaasLink());
+        Resultado r = transacao.execute(s -> {
+            Parcela p = parcelas.travar(parcelaId)
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Parcela não encontrada."));
+            Pedido pedido = pedido(p);
+            if (pedido.jaCobrada()) return new Resultado(pedido.linkExistente(), null);
+            try {
+                String clienteId = pedido.clienteId();
+                if (clienteId == null) {
+                    clienteId = asaas.garantirCliente(pedido.ambiente(), pedido.cliente());
+                    String id = clienteId;
+                    compradores.findById(pedido.compradorId()).ifPresent(c -> c.setAsaasClienteId(id));
+                }
+                ClienteAsaas.Cobranca cobranca = asaas.garantirCobranca(pedido.ambiente(), new ClienteAsaas.DadosCobranca(
+                        clienteId, parcelaId.toString(), pedido.valor(), pedido.vencimento(), pedido.descricao(),
+                        pedido.multa(), pedido.juros()));
                 p.setAsaasCobrancaId(cobranca.id());
                 p.setAsaasStatus(cobranca.status());
                 p.setAsaasLink(cobranca.link());
                 p.setCobrancaGeradaEm(OffsetDateTime.now());
                 p.setCobrancaErro(null);
-                return new Gerada(cobranca.link());
-            });
-        } catch (AsaasException e) {
-            transacao.executeWithoutResult(s -> parcelas.findById(parcelaId).ifPresent(p -> p.setCobrancaErro(e.getMessage())));
-            throw e;
-        }
+                return new Resultado(cobranca.link(), null);
+            } catch (AsaasException e) {
+                // A falha fica gravada na parcela (a transação confirma), e só depois vira 502.
+                p.setCobrancaErro(e.getMessage());
+                return new Resultado(null, e.getMessage());
+            }
+        });
+        if (r.erro() != null) throw new AsaasException(r.erro());
+        return new Gerada(r.link());
+    }
+
+    private record Resultado(String link, String erro) {
     }
 
     /** Liberar (ou bloquear) o negócio para cobrança na conta real do Asaas. Só a Trilha. */
@@ -179,11 +188,9 @@ public class CobrancaService {
                           String descricao, BigDecimal multa, BigDecimal juros) {
     }
 
-    /** As travas e tudo o que o Asaas precisa, lido numa transação curta. */
-    private Pedido pedido(UUID parcelaId) {
+    /** As travas e tudo o que o Asaas precisa, da parcela já travada. */
+    private Pedido pedido(Parcela p) {
         ConfigFinanceiro cfg = configuracao();
-        Parcela p = parcelas.findById(parcelaId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Parcela não encontrada."));
         Negocio n = p.getNegocio();
 
         if (p.getStatus() == ParcelaStatus.paga) throw new RegraDeNegocioException("Esta parcela já está paga.");
