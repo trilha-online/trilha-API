@@ -78,6 +78,11 @@ public class TratadorDeErros {
         return resposta(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), req);
     }
 
+    @ExceptionHandler(online.trilha.api.infra.asaas.AsaasException.class)
+    public ResponseEntity<ErroDto> asaas(online.trilha.api.infra.asaas.AsaasException e, HttpServletRequest req) {
+        return resposta(HttpStatus.BAD_GATEWAY, e.getMessage(), req);
+    }
+
     @ExceptionHandler(SemPermissaoException.class)
     public ResponseEntity<ErroDto> semPermissaoParaIsto(SemPermissaoException e, HttpServletRequest req) {
         return resposta(HttpStatus.FORBIDDEN, e.getMessage(), req);

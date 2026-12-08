@@ -33,10 +33,12 @@ public class NegocioController {
     private final RepasseService repasses;
     private final RecorteService recortes;
     private final CancelamentoService cancelamentos;
+    private final online.trilha.api.parcela.CobrancaService cobrancas;
 
     public NegocioController(NegocioService negocios, ChecklistService checklists, FichaService fichas,
                              ParcelaService parcelas, RepasseService repasses, RecorteService recortes,
-                            CancelamentoService cancelamentos) {
+                            CancelamentoService cancelamentos,
+                            online.trilha.api.parcela.CobrancaService cobrancas) {
         this.negocios = negocios;
         this.checklists = checklists;
         this.fichas = fichas;
@@ -44,6 +46,7 @@ public class NegocioController {
         this.repasses = repasses;
         this.recortes = recortes;
         this.cancelamentos = cancelamentos;
+        this.cobrancas = cobrancas;
     }
 
     @GetMapping
@@ -88,6 +91,9 @@ public class NegocioController {
                                       @jakarta.validation.Valid CancelamentoDto dados) {
         var r = recortes.de(usuario);
         cancelamentos.cancelar(r, id, dados);
+        // Decisão de 08/dez: as cobranças em aberto no Asaas são canceladas lá também,
+        // depois do cancelamento gravado (falha no Asaas fica registrada na parcela).
+        cobrancas.cancelarCobrancasAbertas(id);
         return negocios.detalhe(r, id);
     }
 }
