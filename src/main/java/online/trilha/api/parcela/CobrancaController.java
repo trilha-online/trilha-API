@@ -13,6 +13,7 @@ import java.util.UUID;
 
 /** A cobrança no Asaas. Só a Trilha. */
 @RestController
+@RequestMapping("/api/v1")
 @SecurityRequirement(name = "bearer-key")
 public class CobrancaController {
 
@@ -28,13 +29,13 @@ public class CobrancaController {
     }
 
     /** Gera a cobrança Pix da parcela (ou devolve a que já existe). */
-    @PostMapping("/api/v1/parcelas/{id}/cobranca")
+    @PostMapping("/parcelas/{id}/cobranca")
     public CobrancaService.Gerada cobrar(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         return cobrancas.cobrarPelaTrilha(recortes.de(usuario), id);
     }
 
     /** Libera (ou bloqueia) o negócio para cobrança na conta real do Asaas. */
-    @PutMapping("/api/v1/negocios/{id}/cobranca-automatica")
+    @PutMapping("/negocios/{id}/cobranca-automatica")
     public ResponseEntity<Void> liberar(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
                                         @RequestBody @Valid Liberacao dados) {
         cobrancas.cobrancaAutomatica(recortes.de(usuario), id, dados.ligar());

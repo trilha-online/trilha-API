@@ -18,6 +18,7 @@ import java.util.UUID;
  * um link novo a cada clique, e a permissão é conferida de novo a cada vez.
  */
 @RestController
+@RequestMapping("/api/v1")
 @SecurityRequirement(name = "bearer-key")
 public class ArquivoController {
 
@@ -34,7 +35,7 @@ public class ArquivoController {
     public record MarcarPessoa(ArquivoPessoa pessoa) {
     }
 
-    @PostMapping(value = "/api/v1/negocios/{negocioId}/tarefas/{tarefaId}/arquivos",
+    @PostMapping(value = "/negocios/{negocioId}/tarefas/{tarefaId}/arquivos",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ChecklistDto> enviar(@AuthenticationPrincipal UsuarioLogado usuario,
                                                @PathVariable UUID negocioId, @PathVariable UUID tarefaId,
@@ -45,19 +46,19 @@ public class ArquivoController {
         return ResponseEntity.status(201).body(checklists.doNegocio(r, negocioId));
     }
 
-    @GetMapping("/api/v1/arquivos/{id}/link")
+    @GetMapping("/arquivos/{id}/link")
     public ArquivoService.Link link(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
                                     @RequestParam(defaultValue = "false") boolean baixar) {
         return arquivos.link(recortes.de(usuario), id, baixar);
     }
 
-    @DeleteMapping("/api/v1/arquivos/{id}")
+    @DeleteMapping("/arquivos/{id}")
     public ChecklistDto remover(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
         RecorteDeAcesso r = recortes.de(usuario);
         return checklists.doNegocio(r, arquivos.remover(r, id));
     }
 
-    @PatchMapping("/api/v1/arquivos/{id}/pessoa")
+    @PatchMapping("/arquivos/{id}/pessoa")
     public ChecklistDto marcarPessoa(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id,
                                      @RequestBody MarcarPessoa dados) {
         RecorteDeAcesso r = recortes.de(usuario);
