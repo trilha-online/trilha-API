@@ -12,4 +12,8 @@ public interface ParcelaRepository extends JpaRepository<Parcela, UUID> {
     /** As parcelas de um negócio, do ato (0) à última. Quem pode ver é decidido no ParcelaService. */
     @Query("select p from Parcela p where p.negocio.id = :negocio order by p.numero")
     List<Parcela> doNegocio(@Param("negocio") UUID negocio);
+
+    /** Trava a parcela: dois pagamentos (ou pagamento e desfazer) da mesma parcela passam um de cada vez. */
+    @Query(nativeQuery = true, value = "select * from parcela where id = :id for update")
+    java.util.Optional<Parcela> travar(@Param("id") UUID id);
 }
