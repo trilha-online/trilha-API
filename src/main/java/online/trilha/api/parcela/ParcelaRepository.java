@@ -50,4 +50,6 @@ public interface ParcelaRepository extends JpaRepository<Parcela, UUID> {
              order by p.vencimento
             """)
     List<UUID> vencidasSemCobranca(@Param("hoje") java.time.LocalDate hoje);
+
+    java.util.Optional<Parcela> findFirstByAsaasCobrancaId(String asaasCobrancaId);
 }

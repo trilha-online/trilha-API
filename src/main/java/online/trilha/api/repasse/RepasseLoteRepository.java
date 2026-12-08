@@ -24,4 +24,6 @@ public interface RepasseLoteRepository extends JpaRepository<RepasseLote, UUID> 
     List<RepasseLote> visiveis(@Param("admin") boolean admin,
                                @Param("incorporadora") UUID incorporadora,
                                @Param("parceiro") UUID parceiro);
+
+    java.util.Optional<RepasseLote> findFirstByAsaasTransferenciaId(String asaasTransferenciaId);
 }

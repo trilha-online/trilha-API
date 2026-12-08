@@ -26,4 +26,6 @@ public interface AvisoRepository extends JpaRepository<Aviso, UUID> {
     List<Aviso> doSino(@Param("admin") boolean admin,
                        @Param("incorporadora") UUID incorporadora,
                        @Param("parceiro") UUID parceiro);
+
+    boolean existsByChave(String chave);
 }

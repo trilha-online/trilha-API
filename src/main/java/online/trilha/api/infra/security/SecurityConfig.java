@@ -41,6 +41,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/simulador/**").permitAll()
                         // Envio de proposta: o corretor sem login se identifica no formulário (ver EnvioPropostaService).
                         .requestMatchers(HttpMethod.POST, "/api/v1/simulador/propostas").permitAll()
+                        // O Asaas não tem sessão: a porta é o token secreto, conferido no controller.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/asaas/webhook").permitAll()
                         // Tudo que não foi liberado acima exige login. Rota nova nasce fechada.
                         .anyRequest().authenticated())
                 // Sem login: 401 seco, em vez da tela de login do Spring.
