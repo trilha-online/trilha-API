@@ -45,4 +45,9 @@ public interface IncorporadoraRepository extends JpaRepository<Incorporadora, UU
      */
     @Query(nativeQuery = true, value = "select * from incorporadora where id = :id for update")
     Optional<Incorporadora> travar(@Param("id") UUID id);
+
+    /** A conta é de um proprietário pessoa física (no texto, "proprietário", não "incorporadora")? */
+    @Query("select count(i) > 0 from Incorporadora i where i.conta.id = :conta "
+            + "and i.tipo = online.trilha.api.incorporadora.IncorporadoraTipo.proprietario_pf")
+    boolean temProprietarioPf(@Param("conta") UUID conta);
 }

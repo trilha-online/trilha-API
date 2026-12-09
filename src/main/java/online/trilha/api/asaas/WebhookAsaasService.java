@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import online.trilha.api.aviso.Aviso;
 import online.trilha.api.aviso.AvisoGravidade;
 import online.trilha.api.aviso.AvisoRepository;
+import online.trilha.api.chavepix.AvisosDeChavePix;
+import online.trilha.api.repasse.ChavesPix;
 import online.trilha.api.negocio.NegocioStatus;
 import online.trilha.api.parcela.Parcela;
 import online.trilha.api.parcela.ParcelaRepository;
@@ -58,15 +60,18 @@ public class WebhookAsaasService {
     private final RepasseRepository repasses;
     private final RepasseLoteRepository lotes;
     private final AvisoRepository avisos;
+    private final AvisosDeChavePix chaves;
     private final TransactionTemplate transacao;
 
     public WebhookAsaasService(AsaasEventoRepository eventos, ParcelaRepository parcelas, RepasseRepository repasses,
-                               RepasseLoteRepository lotes, AvisoRepository avisos, PlatformTransactionManager transacoes) {
+                               RepasseLoteRepository lotes, AvisoRepository avisos, AvisosDeChavePix chaves,
+                               PlatformTransactionManager transacoes) {
         this.eventos = eventos;
         this.parcelas = parcelas;
         this.repasses = repasses;
         this.lotes = lotes;
         this.avisos = avisos;
+        this.chaves = chaves;
         this.transacao = new TransactionTemplate(transacoes);
     }
 
@@ -125,6 +130,17 @@ public class WebhookAsaasService {
             avisarNoSino(resultado, e);
         } catch (RuntimeException falha) {
             LOG.error("Aviso do sino não gravado para o evento {}", e.id(), falha);
+        }
+
+        // O banco recusou depois de aceitar o pedido (chave que não existe, por
+        // exemplo): se foi a chave, o dono também fica sabendo.
+        if ("transferencia_falhou".equals(resultado) && ChavesPix.ehProblemaDeChave(e.transfer().failReason())) {
+            try {
+                transacao.executeWithoutResult(s -> lotes.findFirstByAsaasTransferenciaId(e.transfer().id())
+                        .ifPresent(l -> chaves.repasseRecusado(l, AvisosDeChavePix.MotivoRecusa.recusada)));
+            } catch (RuntimeException falha) {
+                LOG.error("Aviso ao dono da chave não gravado para o evento {}", e.id(), falha);
+            }
         }
         return resultado;
     }
@@ -311,7 +327,6 @@ public class WebhookAsaasService {
                     a.setTexto(falhou ? Optional.ofNullable(e.transfer().failReason())
                             .orElse("Corrigir e tentar de novo em Repasses.") : null);
                     a.setLink(falhou ? "/repasses?aba=problema" : "/repasses?aba=concluidos");
-                    // Sprint 6 (troca de chave Pix): se o banco recusou pela chave, avisar o dono também.
                 }
                 case "baixa", "apagada", "alerta" -> {
                     Optional<Parcela> parcela = acharParcela(e.payment());

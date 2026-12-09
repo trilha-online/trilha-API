@@ -1,5 +1,8 @@
 package online.trilha.api.ficha;
 
+import online.trilha.api.chavepix.AvisosDeChavePix;
+import online.trilha.api.chavepix.ChavePixDono;
+import online.trilha.api.chavepix.ChavePixOrigem;
 import online.trilha.api.checklist.AndamentoDoFechamento;
 import online.trilha.api.checklist.ChecklistAtor;
 import online.trilha.api.checklist.ChecklistItemRepository;
@@ -55,11 +58,12 @@ public class FichaEscritaService {
     private final ChecklistItemRepository tarefas;
     private final AndamentoDoFechamento andamento;
     private final ContaRepository contas;
+    private final AvisosDeChavePix chaves;
 
     public FichaEscritaService(NegocioService negocios, NegocioRepository negocioRepo,
                                FichaQualificacaoRepository fichas, FichaVendedorRepository fichasVendedor,
                                ChecklistItemRepository tarefas, AndamentoDoFechamento andamento,
-                               ContaRepository contas) {
+                               ContaRepository contas, AvisosDeChavePix chaves) {
         this.negocios = negocios;
         this.negocioRepo = negocioRepo;
         this.fichas = fichas;
@@ -67,6 +71,7 @@ public class FichaEscritaService {
         this.tarefas = tarefas;
         this.andamento = andamento;
         this.contas = contas;
+        this.chaves = chaves;
     }
 
     public FichaCompradorDto salvarComprador(RecorteDeAcesso recorte, UUID negocioId, FichaFormularios.FichaComprador dados) {
@@ -125,7 +130,11 @@ public class FichaEscritaService {
         FichaFormularios.PessoaVendedor j = temConjuge(v.estadoCivil()) ? dados.conjuge() : null;
         FichaFormularios.Banco b = dados.banco() == null ? new FichaFormularios.Banco(null, null, null, null) : dados.banco();
 
-        FichaVendedor f = fichasVendedor.findById(negocioId).orElseGet(() -> {
+        Incorporadora dono = n.getIncorporadora();
+        java.util.Optional<FichaVendedor> existente = fichasVendedor.findById(negocioId);
+        // ficha_vendedor_troca_chave_pix: na ficha nova, compara com a chave do cadastro do vendedor.
+        String chaveAntesDaFicha = existente.map(FichaVendedor::getChavePix).orElse(dono.getChavePix());
+        FichaVendedor f = existente.orElseGet(() -> {
             FichaVendedor nova = new FichaVendedor();
             nova.setNegocio(n);
             return nova;
@@ -152,10 +161,12 @@ public class FichaEscritaService {
         Conta quem = contas.getReferenceById(recorte.usuario().id());
         f.setPreenchidaPor(quem);
         f = fichasVendedor.saveAndFlush(f);
+        chaves.seMudou(ChavePixDono.incorporadora, dono.getId(), ChavePixOrigem.ficha_vendedor, n,
+                chaveAntesDaFicha, f.getChavePix(), null, null, quem.getId());
 
         // De volta ao cadastro, só do proprietário PF.
-        Incorporadora dono = n.getIncorporadora();
         if (dono.getTipo() == IncorporadoraTipo.proprietario_pf) {
+            String chaveAntesDoCadastro = dono.getChavePix();
             dono.setNome(f.getNome());
             dono.setEmail(f.getEmail());
             dono.setTelefone(f.getTelefone());
@@ -171,6 +182,10 @@ public class FichaEscritaService {
             dono.setAgencia(f.getAgencia());
             dono.setContaNumero(f.getContaNumero());
             dono.setChavePix(f.getChavePix());
+            // incorporadora_troca_chave_pix: o cadastro também mudou (o tipo fica como estava, como no painel).
+            String tipo = dono.getChavePixTipo() == null ? null : dono.getChavePixTipo().name();
+            chaves.seMudou(ChavePixDono.incorporadora, dono.getId(), ChavePixOrigem.incorporadora, null,
+                    chaveAntesDoCadastro, dono.getChavePix(), tipo, tipo, quem.getId());
         }
 
         // ficha_vendedor_conclui_tarefa: os formulários da etapa do vendedor que ainda estão pendentes.

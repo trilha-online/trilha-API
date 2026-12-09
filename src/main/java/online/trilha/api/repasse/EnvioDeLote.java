@@ -1,8 +1,6 @@
 package online.trilha.api.repasse;
 
-import online.trilha.api.aviso.Aviso;
-import online.trilha.api.aviso.AvisoGravidade;
-import online.trilha.api.aviso.AvisoRepository;
+import online.trilha.api.chavepix.AvisosDeChavePix;
 import online.trilha.api.configfinanceiro.AsaasAmbiente;
 import online.trilha.api.infra.asaas.AsaasException;
 import online.trilha.api.infra.asaas.ClienteAsaas;
@@ -14,7 +12,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.OffsetDateTime;
 import java.util.*;
 
@@ -36,7 +33,7 @@ import java.util.*;
  *      gravação aqui falhou, o lote fica "enviando" — nunca será reenviado sozinho.
  *
  * Problema de chave é o único que o dono resolve: ele é avisado no sino dele
- * (o WhatsApp entra no Sprint 7).
+ * (AvisosDeChavePix; o WhatsApp entra no Sprint 7).
  */
 @Component
 public class EnvioDeLote {
@@ -55,16 +52,16 @@ public class EnvioDeLote {
     private final RepasseLoteRepository lotes;
     private final RepasseRepository repasses;
     private final MontagemDeLotes montagem;
-    private final AvisoRepository avisos;
+    private final AvisosDeChavePix chaves;
     private final ClienteAsaas asaas;
     private final TransactionTemplate transacao;
 
     public EnvioDeLote(RepasseLoteRepository lotes, RepasseRepository repasses, MontagemDeLotes montagem,
-                       AvisoRepository avisos, ClienteAsaas asaas, PlatformTransactionManager transacoes) {
+                       AvisosDeChavePix chaves, ClienteAsaas asaas, PlatformTransactionManager transacoes) {
         this.lotes = lotes;
         this.repasses = repasses;
         this.montagem = montagem;
-        this.avisos = avisos;
+        this.chaves = chaves;
         this.asaas = asaas;
         this.transacao = new TransactionTemplate(transacoes);
     }
@@ -111,13 +108,13 @@ public class EnvioDeLote {
         if ("sem_chave".equals(pedido.motivoDono())) {
             Resultado r = falhar(loteId, Situacao.falhou, pedido,
                     pedido.nome() + " não tem chave Pix cadastrada. Cadastre e tente de novo.");
-            avisarDono(loteId, "sem_chave");
+            avisarDono(loteId, AvisosDeChavePix.MotivoRecusa.sem_chave);
             return r;
         }
         if ("formato".equals(pedido.motivoDono())) {
             Resultado r = falhar(loteId, Situacao.falhou, pedido, "A chave Pix de " + pedido.nome() + " (\"" + pedido.chave()
                     + "\") está num formato que não reconheço. Corrija no cadastro.");
-            avisarDono(loteId, "formato");
+            avisarDono(loteId, AvisosDeChavePix.MotivoRecusa.formato);
             return r;
         }
 
@@ -131,7 +128,7 @@ public class EnvioDeLote {
             if (e.recusaCerta()) {
                 Resultado r = falhar(loteId, Situacao.falhou, pedido, e.getMessage());
                 // Saldo, limite e afins são da Trilha: o dono não é incomodado.
-                if (ChavesPix.ehProblemaDeChave(e.getMessage())) avisarDono(loteId, "recusada");
+                if (ChavesPix.ehProblemaDeChave(e.getMessage())) avisarDono(loteId, AvisosDeChavePix.MotivoRecusa.recusada);
                 return r;
             }
             LOG.error("Resposta incerta do Asaas no lote {}: {}", loteId, e.getMessage());
@@ -199,32 +196,10 @@ public class EnvioDeLote {
         return JSON.writeValueAsString(historico);
     }
 
-    /** O aviso no sino do dono da chave (avisarDonoDoRepasse do painel). Um por lote. */
-    private void avisarDono(UUID loteId, String motivo) {
+    /** O aviso no sino do dono da chave (avisarDonoDoRepasse do painel). Falha aqui não derruba o envio. */
+    private void avisarDono(UUID loteId, AvisosDeChavePix.MotivoRecusa motivo) {
         try {
-            transacao.executeWithoutResult(s -> {
-                String chaveAviso = "pix-recusada-dono:" + loteId;
-                if (avisos.existsByChave(chaveAviso)) return;
-                RepasseLote l = lotes.findById(loteId).orElseThrow();
-                String valor = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(l.getValor());
-                Aviso a = new Aviso();
-                a.setChave(chaveAviso);
-                a.setTipo("repasse");
-                a.setGravidade(AvisoGravidade.problema);
-                a.setTitulo("Repasse de " + valor + " não enviado: confira sua chave Pix");
-                a.setTexto("sem_chave".equals(motivo)
-                        ? "Não há chave Pix cadastrada. Cadastre e fale com a equipe da Trilha para enviarmos de novo."
-                        : "A chave cadastrada (" + Optional.ofNullable(ChavesPix.mascarar(montagem.chaveDo(l).chave())).orElse("—")
-                        + ") não funcionou. Corrija e fale com a equipe da Trilha para enviarmos de novo.");
-                if (l.getBeneficiario() == RepasseBeneficiario.corretor) {
-                    a.setParceiro(l.getParceiro());
-                } else {
-                    a.setIncorporadora(l.getIncorporadora());
-                    // Sem acesso ao painel, não há tela para onde mandar.
-                    if (l.getIncorporadora().getConta() != null) a.setLink("/perfil");
-                }
-                avisos.save(a);
-            });
+            transacao.executeWithoutResult(s -> chaves.repasseRecusado(lotes.findById(loteId).orElseThrow(), motivo));
         } catch (RuntimeException e) {
             LOG.error("Aviso ao dono da chave do lote {} não gravado", loteId, e);
         }

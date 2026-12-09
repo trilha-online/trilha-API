@@ -158,6 +158,8 @@ class WebhookAsaasIntegracaoTest extends BaseIntegracaoTest {
         assertThat(falhou.getStatus()).isEqualTo(LoteStatus.falhou);
         assertThat(falhou.getErro()).isEqualTo("Chave Pix inexistente");
         assertThat(repasses.findById(doCorretor.getId()).orElseThrow().getStatus()).isEqualTo(RepasseStatus.falhou);
+        // Foi a chave: o dono do Pix também fica sabendo, no sino dele.
+        assertThat(avisos.existsByChave("pix-recusada-dono:" + lote.getId())).isTrue();
 
         assertThat(avisar(transferencia("evt_" + UUID.randomUUID(), "TRANSFER_DONE", lote.getAsaasTransferenciaId(), null),
                 TOKEN).getBody()).contains("transferencia_concluida");
