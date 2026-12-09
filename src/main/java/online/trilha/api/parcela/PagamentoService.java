@@ -33,7 +33,7 @@ import java.util.UUID;
 @Transactional
 public class PagamentoService {
 
-    static final String REPASSADO_NO_ANTIGO = "Repassado pelo sistema antigo";
+    public static final String REPASSADO_NO_ANTIGO = "Repassado pelo sistema antigo";
 
     private final NegocioService negocios;
     private final ParcelaRepository parcelas;

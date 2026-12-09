@@ -19,11 +19,26 @@ import java.util.UUID;
 public class CorretorController {
 
     private final CorretorService corretores;
+    private final ComissaoDoCorretorService comissoes;
     private final RecorteService recortes;
 
-    public CorretorController(CorretorService corretores, RecorteService recortes) {
+    public CorretorController(CorretorService corretores, ComissaoDoCorretorService comissoes,
+                              RecorteService recortes) {
         this.corretores = corretores;
+        this.comissoes = comissoes;
         this.recortes = recortes;
+    }
+
+    /** A visão consolidada do próprio corretor: todos os negócios dele na trilha, com a comissão. */
+    @GetMapping("/minha-comissao")
+    public ComissaoDoCorretorDto minhaComissao(@AuthenticationPrincipal UsuarioLogado usuario) {
+        return comissoes.minha(recortes.de(usuario));
+    }
+
+    /** A mesma visão de um corretor: a Trilha abre a de qualquer um; o corretor, só a dele. */
+    @GetMapping("/{id}/comissao")
+    public ComissaoDoCorretorDto comissao(@AuthenticationPrincipal UsuarioLogado usuario, @PathVariable UUID id) {
+        return comissoes.de(recortes.de(usuario), id);
     }
 
     @GetMapping
