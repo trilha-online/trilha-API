@@ -25,6 +25,8 @@ public class AsaasDeTeste implements ClienteAsaas {
     private final Set<String> canceladas = ConcurrentHashMap.newKeySet();
     private final Set<String> recusarCancelamento = ConcurrentHashMap.newKeySet();
     private volatile String falha;
+    private volatile String recusaDeTransferencia;
+    private final List<DadosTransferencia> transferencias = new CopyOnWriteArrayList<>();
 
     /** A próxima chamada ao Asaas falha com esta mensagem. */
     public void falharCom(String mensagem) {
@@ -34,6 +36,16 @@ public class AsaasDeTeste implements ClienteAsaas {
     /** O Asaas recusa cancelar esta cobrança (ex.: já foi paga lá). */
     public void recusarCancelar(String cobrancaId) {
         recusarCancelamento.add(cobrancaId);
+    }
+
+    /** A próxima transferência é RECUSADA (4xx: certeza de que não saiu) com esta mensagem. */
+    public void recusarTransferenciaCom(String mensagem) {
+        this.recusaDeTransferencia = mensagem;
+    }
+
+    /** As transferências pedidas, na ordem. */
+    public List<DadosTransferencia> transferencias() {
+        return List.copyOf(transferencias);
     }
 
     public long quantasCriadasPara(String parcelaId) {
@@ -67,6 +79,18 @@ public class AsaasDeTeste implements ClienteAsaas {
             throw new AsaasException("Não é possível remover uma cobrança já recebida.");
         }
         canceladas.add(cobrancaId);
+    }
+
+    @Override
+    public Transferencia criarTransferencia(AsaasAmbiente ambiente, DadosTransferencia dados) {
+        falharSePedido();
+        String r = recusaDeTransferencia;
+        if (r != null) {
+            recusaDeTransferencia = null;
+            throw new AsaasException(r, 400);
+        }
+        transferencias.add(dados);
+        return new Transferencia("tra_" + transferencias.size() + "_" + dados.referencia().substring(0, 8), "PENDING");
     }
 
     private void falharSePedido() {

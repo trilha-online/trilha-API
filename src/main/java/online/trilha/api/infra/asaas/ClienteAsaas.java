@@ -34,4 +34,22 @@ public interface ClienteAsaas {
 
     /** Remove uma cobrança ainda não paga. O Asaas recusa se ela já foi paga. */
     void cancelarCobranca(AsaasAmbiente ambiente, String cobrancaId);
+
+    /** Tipo da chave no formato do Asaas. */
+    enum TipoChave { CPF, CNPJ, EMAIL, PHONE, EVP }
+
+    /** @param referencia o id do lote */
+    record DadosTransferencia(java.math.BigDecimal valor, String chave, TipoChave tipo, String descricao,
+                              String referencia) {
+    }
+
+    record Transferencia(String id, String status) {
+    }
+
+    /**
+     * Pede um Pix. NÃO é idempotente do lado do Asaas: a garantia de "uma vez
+     * só" é a trava do lote no nosso banco. Com a validação por SMS ligada na
+     * conta, a transferência nasce pendente e só sai quando alguém aprova no Asaas.
+     */
+    Transferencia criarTransferencia(AsaasAmbiente ambiente, DadosTransferencia dados);
 }

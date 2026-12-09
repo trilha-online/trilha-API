@@ -33,4 +33,26 @@ public interface RepasseRepository extends JpaRepository<Repasse, UUID> {
 
     @Query("select r from Repasse r where r.parcela.id = :parcela")
     List<Repasse> daParcela(@Param("parcela") UUID parcela);
+
+    /**
+     * Os repasses prontos e ainda fora de lote, de negócios não cancelados,
+     * TRAVADOS: duas montagens ao mesmo tempo (rotina e botão) não pegam o mesmo
+     * repasse — a segunda espera, e quando entra eles já têm lote.
+     */
+    @Query(nativeQuery = true, value = """
+            select r.* from repasse r
+              join negocio n on n.id = r.negocio_id
+             where r.status = 'pronto' and r.lote_id is null and r.valor > 0 and n.status <> 'cancelado'
+             order by r.created_at
+               for update of r
+            """)
+    List<Repasse> prontosSemLote();
+
+    /** Repasse pronto de valor zero não vira Pix: é dado por concluído (de qualquer negócio, como no painel). */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update repasse set status = 'concluido', concluido_em = now(), updated_at = now()
+             where status = 'pronto' and lote_id is null and valor = 0
+            """)
+    int concluirZeradosSemLote();
 }

@@ -116,6 +116,23 @@ public class AsaasHttp implements ClienteAsaas {
         chamar(ambiente, "DELETE", "/payments/" + URLEncoder.encode(cobrancaId, StandardCharsets.UTF_8), null);
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Transfer(String id, String status) {
+    }
+
+    @Override
+    public Transferencia criarTransferencia(AsaasAmbiente ambiente, DadosTransferencia d) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("value", d.valor());
+        corpo.put("operationType", "PIX");
+        corpo.put("pixAddressKey", online.trilha.api.repasse.ChavesPix.normalizar(d.chave(), d.tipo()));
+        corpo.put("pixAddressKeyType", d.tipo().name());
+        corpo.put("description", d.descricao().length() > 140 ? d.descricao().substring(0, 140) : d.descricao());
+        corpo.put("externalReference", d.referencia());
+        Transfer t = JSON.readValue(chamar(ambiente, "POST", "/transfers", corpo), Transfer.class);
+        return new Transferencia(t.id(), t.status());
+    }
+
     // ------------------------------------------------------------------ apoio
 
     private String chamar(AsaasAmbiente ambiente, String metodo, String caminho, Object corpo) {
@@ -152,7 +169,7 @@ public class AsaasHttp implements ClienteAsaas {
                 // resposta que não é JSON: fica a mensagem genérica
             }
             throw new AsaasException(descricao.isBlank()
-                    ? "O Asaas recusou a operação (HTTP " + resposta.statusCode() + ")." : descricao);
+                    ? "O Asaas recusou a operação (HTTP " + resposta.statusCode() + ")." : descricao, resposta.statusCode());
         }
         return resposta.body();
     }
